@@ -495,6 +495,24 @@ function filteredOperations() {
             const changedAt = row => Date.parse(row[8]?.createdAt || row[8]?.decidedAt || '') || 0;
             return priority(left) - priority(right) || changedAt(right) - changedAt(left) || rightIndex - leftIndex;
         }
+        if (activeOperation === scheduleName && isStaff) {
+            const priority = row => {
+                const status = row[4] || 'Scheduled';
+
+                if (['Scheduled', 'Checked in'].includes(status)) return 0;
+                if (status === 'Pending') return 1;
+                if (status === 'Completed') return 2;
+
+                return 3;
+            };
+
+            return priority(left) - priority(right) ||
+                (String(right[2] || '') + String(right[3] || ''))
+                .localeCompare(
+                    String(left[2] || '') + String(left[3] || '')
+                );
+        }
+
         if (activeOperation === scheduleName) return Number(right[4] === 'Pending') - Number(left[4] === 'Pending') ||
             (left[2] + left[3]).localeCompare(right[2] + right[3]);
         if (activeOperation === 'Reports') return right[2].localeCompare(left[2]);

@@ -2415,7 +2415,7 @@ const displayNameInput =
     document.querySelector('#profile-display-name');
 
 const profileName =
-    profileTrigger.querySelector('.profile-name');
+    profileMenu.querySelector('.profile-name');
 
 const profileSaveStatus =
     document.querySelector('#profile-save-status');
@@ -2423,19 +2423,17 @@ const profileSaveStatus =
 const displayNameKey =
     admin.dataset.role === 'staff'
         ? 'rems-display-name:' + admin.dataset.username
-        : 'rems-display-name';
+        : 'rems-display-name:admin:' + admin.dataset.username;
 
 const defaultDisplayName =
-    profileName.textContent;
+    profileName.textContent.trim();
 
 // Show display name
 function showDisplayName(name) {
     profileName.textContent = name;
 
-    profileTrigger.setAttribute(
-        'aria-label',
-        name + ' profile menu'
-    );
+    profileName.hidden = name === admin.dataset.username;
+    // Keep the authenticated role and username in the header and accessible name.
 
     displayNameInput.value = name;
 }

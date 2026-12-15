@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../services/notifications/customer-email.php';
 require_once __DIR__ . '/../../services/notifications/sms.php';
+require_once __DIR__ . '/account-security.php';
 
 const CUSTOMER_SLOTS = ['09:00', '10:00', '11:00', '13:00', '14:00'];
 const DAILY_BOOKING_LIMIT = 5;
@@ -36,7 +37,7 @@ function bookingCounts(array $appointments): array
 }
 
 // Check appointment changes
-function checkAppointmentChanges(array $old, array $new): void
+function checkAppointmentChanges(array $old, array $new, array $data = []): void
 {
     $managed = static function (array $rows): array {
         $result = [];
@@ -68,9 +69,9 @@ function checkAppointmentChanges(array $old, array $new): void
         authResponse(409, 'Manual Pet Hotel changes are unavailable until hotel management is updated.');
     }
 
-    $before = bookingCounts($old);
+    $before = remsGroomingScheduleCounts($data, $old);
 
-    foreach (bookingCounts($new) as $date => $day) {
+    foreach (remsGroomingScheduleCounts($data, $new) as $date => $day) {
 
         if ($day['total'] > max(DAILY_BOOKING_LIMIT, $before[$date]['total'] ?? 0)) {
             authResponse(409, 'That day already has five appointments. Choose another date.');
@@ -118,9 +119,9 @@ function customerIdentity(array &$data, string $username): array
 
     $row = [
         $name,
-        '',
+        $account['phone'] ?? '',
         $email,
-        '',
+        $account['address'] ?? '',
         'Active',
         0,
         '',
@@ -152,6 +153,10 @@ function customerPetRegistered(array $pet): bool
 }
 
 // Customer portal
+require_once __DIR__ . '/../shared/backend/grooming-pricing.php';
+require_once __DIR__ . '/../shared/backend/grooming-payment.php';
+require_once __DIR__ . '/../shared/backend/hotel-quotation.php';
+
 function customerPortal(array $data, string $username, bool $includePetPhotos = false): array
 {
     $shop = $data['shop'];
@@ -165,7 +170,10 @@ function customerPortal(array $data, string $username, bool $includePetPhotos = 
         static fn(array $row): bool => ($row[7] ?? '') === $username
     ));
 
-    $counts = bookingCounts($appointments);
+    $counts = remsGroomingScheduleCounts(
+        $data,
+        $appointments
+    );
     $days = [];
 
     for ($i = 0; $i < 60; $i++) {
@@ -195,11 +203,11 @@ function customerPortal(array $data, string $username, bool $includePetPhotos = 
     }
 
     // Separate hotel availability by night
-    $hotelCapacity = hotelCapacity();
+    $hotelCapacity = 10;
     $hotelDays = [];
     for ($i = 0; $i < 60; $i++) {
         $date = $base->modify('+' . $i . ' days')->format('Y-m-d');
-        $remaining = max(0, $hotelCapacity - hotelOccupiedOn($appointments, $date, $now));
+        $remaining = remsHotelTestAvailability($data, $appointments, $date, $now);
         $hotelDays[] = [
             'date' => $date,
             'remaining' => $remaining,
@@ -247,7 +255,11 @@ function customerPortal(array $data, string $username, bool $includePetPhotos = 
 
         'days' => $days,
         'hotelCapacity' => $hotelCapacity,
+        'hotelTestRates' => ['Extra Small'=>25000,'Small'=>30000,'Medium'=>40000,'Large'=>50000],
+        'groomingCatalog' => remsGroomingCatalog(),
+        'groomingReservations' => remsCustomerGroomingReservations($data,$username),
         'hotelDays' => $hotelDays,
+        'hotelReservations' => remsCustomerHotelReservations($data, $username, $now),
         'hotelMaxCheckoutDate' => $base->modify('+60 days')->format('Y-m-d'),
 
         'pets' => array_map(
@@ -256,15 +268,9 @@ function customerPortal(array $data, string $username, bool $includePetPhotos = 
                 'species' => $row[2],
                 'breed' => $row[3] ?? '',
                 'marking' => $row[6] ?? '',
-                'ownerEmail' => $data['customerAccounts'][strtolower($username)]
-                    ['petEmails'][strtolower($row[0])]
-                    ?? $data['customerAccounts'][strtolower($username)]['email']
-                    ?? '',
-                'notificationMethod' => $data['customerAccounts'][strtolower($username)]
-                    ['petNotifications'][strtolower($row[0])]['method'] ?? 'email',
-                'ownerPhone' => $data['customerAccounts'][strtolower($username)]
-                    ['petNotifications'][strtolower($row[0])]['phone'] ?? '',
-                'notificationVerified' => remsVerifiedPetEmail($data, $username, $row[0]) !== null || remsVerifiedPetPhone($data, $username, $row[0]) !== null,
+                'size' => $data['customerAccounts'][strtolower($username)]['petSizes'][strtolower($row[0])] ?? '',
+                'weightKg' => $data['customerAccounts'][strtolower($username)]['petWeights'][strtolower($row[0])] ?? null,
+                ...array_intersect_key($data['customerAccounts'][strtolower($username)]['petDetails'][strtolower($row[0])] ?? [], array_flip(['gender','birthday','estimatedAgeMonths','ageReferenceDate'])),
                 'photo' => $includePetPhotos ? ($row[5] ?? '') : '',
             ],
             array_values(array_filter(
@@ -307,13 +313,100 @@ function verifyCustomer(string $username, string $password): ?array
 
             return [
                 'username' => $account['username'],
-                'name' => $account['name']
+                'name' => $account['name'],
+                'authVersion' => remsCustomerAuthVersion($account)
             ];
         }
     ) ?: null;
 }
 
 // Customer registration
+function remsSendSignupOtp(): never
+{
+    if (isset($_SESSION['customer']) ||
+        isset($_SESSION['super_admin']) ||
+        isset($_SESSION['admin']) ||
+        isset($_SESSION['staff'])) {
+        authResponse(403, 'Sign out before creating an account.');
+    }
+
+    $username = $_POST['username'] ?? '';
+    $email = $_POST['email'] ?? '';
+
+    if (!is_string($username) ||
+        !preg_match('/\A[A-Za-z0-9._-]{3,32}\z/', trim($username))) {
+        authResponse(422, 'Enter a valid username first.');
+    }
+
+    if (!is_string($email) || strlen($email) > 150 ||
+        !filter_var(trim($email), FILTER_VALIDATE_EMAIL)) {
+        authResponse(422, 'Enter a valid email address.');
+    }
+
+    $username = strtolower(trim($username));
+    $email = strtolower(trim($email));
+    $now = time();
+
+    $rate = withShopData(
+        true,
+        static function (array &$data) use ($username, $email, $now): array {
+            return remsReserveOtpRate($data, $username, $email, $now);
+        }
+    );
+
+    if (!$rate['allowed']) {
+        authResponse(429, 'Please wait before requesting another code.');
+    }
+
+    unset($_SESSION['remsSignupOtp']);
+
+    $code = (string) random_int(100000, 999999);
+
+    $sent = remsSendEmail(
+        $email,
+        'REMS Account Verification Code',
+        "Your REMS account verification code is: $code\n\n" .
+        "This code expires in 5 minutes. Do not share it.\n\n" .
+        "If you did not request this code, ignore this email."
+    );
+
+    if (!$sent) {
+        authResponse(503, 'Unable to send the verification code. Try again later.');
+    }
+
+    $_SESSION['remsSignupOtp'] = [
+        'username' => $username,
+        'email' => $email,
+        'hash' => password_hash($code, PASSWORD_DEFAULT),
+        'expires' => time() + 300,
+        'attempts' => 0
+    ];
+
+    authResponse(200, 'Verification code sent. Check your inbox or Spam.');
+}
+
+function remsValidateSignupOtp(string $username, string $email): void
+{
+    $otp = $_SESSION['remsSignupOtp'] ?? null;
+    $code = $_POST['signup_otp'] ?? '';
+
+    if (!is_array($otp) ||
+        $otp['username'] !== strtolower(trim($username)) ||
+        $otp['email'] !== strtolower(trim($email)) ||
+        $otp['expires'] <= time() ||
+        $otp['attempts'] >= 5) {
+        authResponse(422, 'Request a new email verification code.');
+    }
+
+    $_SESSION['remsSignupOtp']['attempts']++;
+
+    if (!is_string($code) ||
+        !preg_match('/\A[0-9]{6}\z/', $code) ||
+        !password_verify($code, $otp['hash'])) {
+        authResponse(422, 'Incorrect verification code.');
+    }
+}
+
 function handleCustomerSignup(): never
 {
     $username = $_POST['username'] ?? '';
@@ -326,7 +419,51 @@ function handleCustomerSignup(): never
     $username = trim($username);
     $key = strtolower($username);
 
-    $name = $_POST['full_name'] ?? '';
+    $firstName = $_POST['first_name'] ?? '';
+    $middleName = $_POST['middle_name'] ?? '';
+    $lastName = $_POST['last_name'] ?? '';
+    $phone = $_POST['phone'] ?? '';
+    $address = $_POST['address'] ?? '';
+
+    foreach ([$firstName, $middleName, $lastName, $phone, $address] as $field) {
+        if (!is_string($field)) {
+            authResponse(422, 'Enter valid customer information.');
+        }
+    }
+
+    $firstName = trim($firstName);
+    $middleName = trim($middleName);
+    $lastName = trim($lastName);
+    $phone = preg_replace('/[\s-]+/', '', trim($phone));
+    $address = trim($address);
+
+    if ($firstName === '' || $lastName === '' ||
+        strlen($firstName) > 50 ||
+        strlen($middleName) > 50 ||
+        strlen($lastName) > 50) {
+        authResponse(422, 'Enter a valid first and last name.');
+    }
+
+    if (!preg_match('/\A0(9[0-9]{9})\z/', $phone, $phoneParts)) {
+        authResponse(422, 'Enter a valid 11-digit mobile number starting with 09.');
+    }
+
+    $phone = '+63' . $phoneParts[1];
+
+    if ($address === '' || strlen($address) > 255) {
+        authResponse(422, 'Enter your complete address.');
+    }
+
+    $name = implode(' ', array_filter(
+        [$firstName, $middleName, $lastName],
+        static fn(string $part): bool => $part !== ''
+    ));
+
+    $confirmation = $_POST['confirmation'] ?? '';
+
+    if (!is_string($confirmation) || $password !== $confirmation) {
+        authResponse(422, 'Passwords do not match.');
+    }
     $email = $_POST['email'] ?? '';
 
     validateNewCredentials($username, $password);
@@ -337,6 +474,19 @@ function handleCustomerSignup(): never
         authResponse(422, 'Enter your name and a valid email address.');
     }
 
+    $confirmEmail = $_POST['confirm_email'] ?? '';
+
+    if (!is_string($confirmEmail) ||
+        strcasecmp(trim($email), trim($confirmEmail)) !== 0) {
+        authResponse(422, 'Email addresses do not match.');
+    }
+
+    foreach (['agree_ownership', 'agree_privacy', 'agree_terms'] as $agreement) {
+        if (($_POST[$agreement] ?? '') !== '1') {
+            authResponse(422, 'Please accept all required declarations and agreements.');
+        }
+    }
+
     // Check duplicate username across all roles
     if (remsUsernameInUse($username)) {
         authResponse(409, 'That username is already used.');
@@ -344,7 +494,7 @@ function handleCustomerSignup(): never
 
     $account = withShopData(
         true,
-        static function (array &$data) use ($key, $username, $password, $name, $email): array {
+        static function (array &$data) use ($key, $username, $password, $name, $email, $firstName, $middleName, $lastName, $phone, $address): array {
 
             if (isset($data['customerAccounts'][$key])) {
                 authResponse(409, 'That customer username is already in use.');
@@ -361,7 +511,22 @@ function handleCustomerSignup(): never
                 'username' => $username,
                 'name' => trim($name),
                 'email' => trim($email),
+                'emailVerified' => false,
+                'emailVerifiedAt' => null,
+                'agreements' => [
+                    'ownership' => true,
+                    'privacy' => true,
+                    'terms' => true,
+                    'version' => '1.0-draft',
+                    'acceptedAt' => gmdate('c')
+                ],
+                'firstName' => $firstName,
+                'middleName' => $middleName,
+                'lastName' => $lastName,
+                'phone' => $phone,
+                'address' => $address,
                 'hash' => password_hash($password, PASSWORD_DEFAULT),
+                'authVersion' => 0,
                 'created' => gmdate('c'),
             ];
 
@@ -372,7 +537,8 @@ function handleCustomerSignup(): never
 
             return [
                 'username' => $username,
-                'name' => trim($name)
+                'name' => trim($name),
+                'authVersion' => 0
             ];
         }
     );
@@ -394,36 +560,35 @@ function registerCustomerPet(array &$data, string $username, ?array &$mail = nul
 {
     $input = shopInput('pet', 460_000);
 
-    // Verify email before accepting a new email notification contact.
-    $method = $input['notificationMethod'] ?? 'email';
-    if (!in_array($method, ['email', 'sms'], true)) {
-        authResponse(422, 'Choose Email or SMS.');
+    $ownerEmail = remsRegisteredAccountEmail($data, $username, '');
+    if ($ownerEmail === null) authResponse(403, 'Your account must have a valid email address.');
+    $weight = $input['weightKg'] ?? null;
+
+    if ((!is_int($weight) && !is_float($weight)) ||
+        !is_finite((float) $weight) ||
+        $weight < 0.01 || $weight > 150) {
+        authResponse(422, 'Enter a valid estimated weight in kilograms.');
     }
-    $ownerEmail = '';
-    $ownerPhone = '';
-    if ($method === 'email') {
-        $email = $input['ownerEmail'] ?? '';
-        if (!is_string($email) || strlen($email) > 150 ||
-            !filter_var(trim($email), FILTER_VALIDATE_EMAIL) ||
-            !preg_match('/@gmail\.com$/i', trim($email))) {
-            authResponse(422, 'Please enter a valid Gmail address.');
-        }
-        $ownerEmail = remsCustomerGmail($email);
-        remsCheckCustomerEmailOtp($username, $ownerEmail, $input['emailOtp'] ?? null);
-    } else {
-        $phone = $input['ownerPhone'] ?? '';
-        if (!is_string($phone) || strlen($phone) > 30) {
-            authResponse(422, 'Enter a valid Philippine mobile number.');
-        }
-        $phone = preg_replace('/[\s-]+/', '', trim($phone));
-        if (!preg_match('/\A(?:\+63|63|0)?(9[0-9]{9})\z/', $phone, $parts)) {
-            authResponse(422, 'Enter a valid Philippine mobile number.');
-        }
-        $ownerPhone = '+63' . $parts[1];
-        remsCheckCustomerSmsOtp($username, $ownerPhone, $input['emailOtp'] ?? null);
+
+    $input['weightKg'] = round((float) $weight, 2);
+
+    $limits = ['Dog'=>[5,10,25,40], 'Cat'=>[2,4,6,8], 'Bird'=>[0.05,0.1,0.5,1], 'Rabbit'=>[1,2,4,6]];
+    $species = $input['species'] ?? '';
+    if (!is_string($species) || !isset($limits[$species])) authResponse(422, 'Choose a valid species.');
+    $rank = count(array_filter($limits[$species], static fn($limit) => $input['weightKg'] > $limit));
+    $input['size'] = ['Extra Small','Small','Medium','Large','Extra Large'][$rank];
+    $gender = $input['gender'] ?? '';
+    if (!in_array($gender, ['Male','Female'], true)) authResponse(422, 'Choose a valid gender.');
+    $birthday = $input['birthday'] ?? null;
+    $estimated = $input['estimatedAgeMonths'] ?? null;
+    $today = manilaNow()->format('Y-m-d');
+    if ($birthday !== null) {
+        $date = is_string($birthday) ? DateTimeImmutable::createFromFormat('!Y-m-d', $birthday) : false;
+        if (!$date || $date->format('Y-m-d') !== $birthday || $birthday > $today || $estimated !== null) authResponse(422, 'Enter a valid birthday.');
+    } elseif (!is_int($estimated) || $estimated < 0 || $estimated > 1200) {
+        authResponse(422, 'Enter an estimated age in whole months.');
     }
-    $notification = ['method' => $method, 'email' => $ownerEmail,
-        'phone' => $ownerPhone, 'verified' => true];
+    $details = ['gender'=>$gender, 'birthday'=>$birthday, 'estimatedAgeMonths'=>$estimated, 'ageReferenceDate'=>$birthday === null ? $today : null];
 
     foreach (['name', 'breed', 'marking'] as $field) {
         $value = $input[$field] ?? '';
@@ -439,8 +604,23 @@ function registerCustomerPet(array &$data, string $username, ?array &$mail = nul
         authResponse(422, 'Choose a valid species.');
     }
 
+    $editName = $input['editName'] ?? null;
+    $editIndex = null;
+    if ($editName !== null) {
+        if (!is_string($editName) || $editName === '') authResponse(422, 'Choose a valid pet.');
+        $owner = customerIdentity($data, $username)[0];
+        foreach ($data['shop']['records']['Pets'] as $i => $row) {
+            if ($row[1] === $owner && $row[0] === $editName) { $editIndex = $i; break; }
+        }
+        if ($editIndex === null) authResponse(404, 'Pet not found in your account.');
+        if ($input['name'] !== $editName) authResponse(422, 'Pet names cannot be changed online. Contact the shop.');
+    }
     $photo = $input['photo'] ?? '';
-
+    if ($editIndex !== null && $photo === '') {
+        $photo = $data['shop']['records']['Pets'][$editIndex][5] ?? '';
+    }
+    $keepPhoto = $editIndex !== null && ($input['photo'] ?? '') === '' && $photo !== '';
+    if (!$keepPhoto) {
     if (!is_string($photo) || strlen($photo) > 450_000 ||
         !preg_match('/\Adata:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+\/]+=*)\z/', $photo, $parts)) {
         authResponse(422, 'Choose a valid picture of your pet.');
@@ -456,8 +636,26 @@ function registerCustomerPet(array &$data, string $username, ?array &$mail = nul
         authResponse(422, 'Choose a valid picture of your pet.');
     }
 
+    }
     $owner = customerIdentity($data, $username)[0];
     $pets = &$data['shop']['records']['Pets'];
+    if ($editIndex !== null) {
+        $pets[$editIndex][2] = $input['species'];
+        $pets[$editIndex][3] = $input['breed'];
+        $pets[$editIndex][5] = $photo;
+        $pets[$editIndex][6] = $input['marking'];
+        $account = &$data['customerAccounts'][strtolower($username)];
+        $key = strtolower($editName);
+        $previous = $account['petDetails'][$key] ?? [];
+        if ($birthday === null && ($previous['birthday'] ?? null) === null && ($previous['estimatedAgeMonths'] ?? null) === $estimated && !empty($previous['ageReferenceDate'])) {
+            $details['ageReferenceDate'] = $previous['ageReferenceDate'];
+        }
+        $account['petSizes'][$key] = $input['size'];
+        $account['petWeights'][$key] = $input['weightKg'];
+        $account['petDetails'][$key] = $details;
+        $data['revision']++;
+        return 'Pet profile updated successfully.';
+    }
 
     // Complete existing pet registration
     foreach ($pets as $index => $pet) {
@@ -481,17 +679,20 @@ function registerCustomerPet(array &$data, string $username, ?array &$mail = nul
             $input['marking']
         ];
 
-        // Save owner email
-        $data['customerAccounts'][strtolower($username)]
-            ['petEmails'][strtolower($pet[0])] = $ownerEmail;
-        $data['customerAccounts'][strtolower($username)]
-            ['petNotifications'][strtolower($pet[0])] = $notification;
-
+        $data['customerAccounts'][strtolower($username)]['petSizes'][strtolower($pet[0])] = $input['size'];
+        $data['customerAccounts'][strtolower($username)]['petWeights'][strtolower($pet[0])] = $input['weightKg'];
+    $data['customerAccounts'][strtolower($username)]['petDetails'][strtolower($pet[0])] = $details;
         $data['revision']++;
-
-        if ($method === 'email') $mail = remsPetRegistrationMail($ownerEmail, $pet[0]);
-        else $mail = remsPetRegistrationSms($ownerPhone, $pet[0]);
-        return $method === 'email' ? 'Pet registration completed. Email verified.' : 'Pet registration completed. Mobile number verified.';
+        $mail = remsPetRegistrationMail($ownerEmail, $pet[0], [
+            'owner' => $owner,
+            'species' => $input['species'],
+            'breed' => $input['breed'],
+            'gender' => $gender,
+            'weight' => $input['weightKg'],
+            'size' => $input['size'],
+            'marking' => $input['marking']
+        ]);
+        return 'Pet registration completed.';
     }
 
     // Save new pet
@@ -505,17 +706,20 @@ function registerCustomerPet(array &$data, string $username, ?array &$mail = nul
         $input['marking']
     ];
 
-    // Save owner email
-    $data['customerAccounts'][strtolower($username)]
-        ['petEmails'][strtolower($input['name'])] = $ownerEmail;
-    $data['customerAccounts'][strtolower($username)]
-        ['petNotifications'][strtolower($input['name'])] = $notification;
-
+    $data['customerAccounts'][strtolower($username)]['petSizes'][strtolower($input['name'])] = $input['size'];
+    $data['customerAccounts'][strtolower($username)]['petWeights'][strtolower($input['name'])] = $input['weightKg'];
+    $data['customerAccounts'][strtolower($username)]['petDetails'][strtolower($input['name'])] = $details;
     $data['revision']++;
-
-    if ($method === 'email') $mail = remsPetRegistrationMail($ownerEmail, $input['name']);
-    else $mail = remsPetRegistrationSms($ownerPhone, $input['name']);
-    return $method === 'email' ? 'Pet registered successfully. Email verified.' : 'Pet registered successfully. Mobile number verified.';
+    $mail = remsPetRegistrationMail($ownerEmail, $input['name'], [
+        'owner' => $owner,
+        'species' => $input['species'],
+        'breed' => $input['breed'],
+        'gender' => $gender,
+        'weight' => $input['weightKg'],
+        'size' => $input['size'],
+        'marking' => $input['marking']
+    ]);
+    return 'Pet registered successfully.';
 }
 
 // Verify an existing pet's saved email without changing its registration.
@@ -618,7 +822,10 @@ function bookCustomerAppointment(array &$data, string $username, ?array &$mail =
 
     if ($service === 'Grooming') {
         // Grooming slots only
-        $day = bookingCounts($availableAppointments)[$date] ?? ['total' => 0, 'slots' => []];
+        $day = remsGroomingScheduleCounts(
+            $data,
+            $availableAppointments
+        )[$date] ?? ['total' => 0, 'slots' => []];
         if ($day['total'] >= DAILY_BOOKING_LIMIT || isset($day['slots'][$time])) {
             authResponse(409, 'That date or time is full. Pick another available slot.');
         }
@@ -639,6 +846,12 @@ function bookCustomerAppointment(array &$data, string $username, ?array &$mail =
         for ($night = $parsed; $night < $end; $night = $night->modify('+1 day')) {
             if (hotelOccupiedOn($petBookings, $night->format('Y-m-d'), $now) > 0) {
                 authResponse(409, 'This pet already has a hotel stay during the selected dates.');
+            }
+        }
+        // A legacy stay has no numbered cage assignment; do not overlap active test allocations.
+        for ($night = $parsed; $night < $end; $night = $night->modify('+1 day')) {
+            if (remsHotelHeldCount($data, $night->format('Y-m-d'), $now) > 0) {
+                authResponse(409, 'A temporary hotel reservation is holding this date. Choose another stay.');
             }
         }
         // Check all nights under the existing write lock
@@ -664,7 +877,7 @@ function bookCustomerAppointment(array &$data, string $username, ?array &$mail =
         unset($data['customerAccounts'][strtolower($username)]['readBookingNotices'][$id . ':decision']);
         unset($data['customerAccounts'][strtolower($username)]['readBookingNotices'][$id . ':reminder']);
     }
-    $email = remsVerifiedPetEmail($data, $username, $registeredPet);
+    $email = remsRegisteredAccountEmail($data, $username, $registeredPet);
     if ($email !== null) {
         $mail = remsAppointmentConfirmationMail($email, $row);
         if ($rescheduleIndex !== null) {
@@ -673,10 +886,7 @@ function bookCustomerAppointment(array &$data, string $username, ?array &$mail =
             $mail['body'] = str_replace('Your booking confirmation is attached', 'Your updated booking confirmation is attached', $mail['body']);
         }
     }
-    $phone = remsVerifiedPetPhone($data, $username, $registeredPet);
-    if ($phone !== null) $mail = remsBookingSms($phone, $row, $rescheduleIndex !== null);
     $data['revision']++;
-    $method = $data['customerAccounts'][strtolower($username)]['petNotifications'][strtolower($registeredPet)]['method'] ?? 'email';
     $start = $parsed->setTime((int) substr($time, 0, 2), (int) substr($time, 3, 2));
     $message = $service === 'Grooming'
         ? 'Your grooming appointment has been confirmed!'
@@ -690,10 +900,8 @@ function bookCustomerAppointment(array &$data, string $username, ?array &$mail =
         $message .= "\nCheck-out: " . $end->format('M j, Y');
         $message .= "\nDuration: " . $metadata['nights'] . ($metadata['nights'] === 1 ? ' night' : ' nights');
     }
-    if ($method === 'sms') {
-        if ($phone === null) $message .= "\n\nVerify your pet's mobile number to receive SMS confirmations.";
-    } elseif ($email === null) {
-        $message .= "\n\nVerify your pet's email address to receive future confirmations.";
+    if ($email === null) {
+        $message .= "\n\nYour account email is not verified. Contact the shop for help.";
     }
     return $message; 
 }
@@ -837,8 +1045,223 @@ function placeCustomerOrder(array &$data, string $username): string
 }
 
 // Handle Customer requests
+
+function remsUpdateCustomerProfile(): never
+{
+    $csrf = $_POST['csrf'] ?? '';
+
+    if (!is_string($csrf) || !is_string($_SESSION['csrf'] ?? null) ||
+        !hash_equals($_SESSION['csrf'], $csrf)) {
+        authResponse(403, 'Your session expired. Refresh and try again.');
+    }
+
+    if (maintenanceStatus()['system']['enabled']) {
+        authResponse(503, 'The system is temporarily unavailable.');
+    }
+
+    $operation = $_POST['operation'] ?? 'profile';
+    if (!is_string($operation)) authResponse(422, 'Invalid account operation.');
+    if (in_array($operation, ['recovery_request','recovery_confirm'], true)) {
+        remsHandleCustomerRecovery($operation);
+    }
+    $account = currentAccount();
+    if (!$account || $account['role'] !== 'customer') authResponse(403, 'Sign in as a customer to continue.');
+    if ($operation !== 'profile') remsHandleCustomerSecurity($operation, $account);
+
+    $fields = [
+        'firstName' => ['first_name', 50],
+        'middleName' => ['middle_name', 50],
+        'lastName' => ['last_name', 50],
+        'phone' => ['phone', 20],
+        'address' => ['address', 250]
+    ];
+
+    $profile = [];
+
+    foreach ($fields as $key => [$field, $limit]) {
+        $value = $_POST[$field] ?? '';
+
+        if (!is_string($value)) {
+            authResponse(422, 'Invalid profile information.');
+        }
+
+        $value = trim($value);
+
+        if (strlen($value) > $limit ||
+            preg_match('/[\x00-\x1F\x7F]/', $value)) {
+            authResponse(422, 'Invalid or excessively long profile information.');
+        }
+
+        if ($key !== 'middleName' && $value === '') {
+            authResponse(422, 'Complete all required fields.');
+        }
+
+        $profile[$key] = $value;
+    }
+
+    foreach (['firstName', 'middleName', 'lastName'] as $key) {
+        if ($profile[$key] !== '' &&
+            !preg_match("/\A[\p{L}\p{M} .'-]+\z/u", $profile[$key])) {
+            authResponse(422, 'Enter a valid name.');
+        }
+    }
+
+    $phone = preg_replace('/[\s-]+/', '', $profile['phone']);
+
+    if (preg_match('/\A09[0-9]{9}\z/', $phone)) {
+        $phone = '+63' . substr($phone, 1);
+    }
+
+    if (!preg_match('/\A\+639[0-9]{9}\z/', $phone)) {
+        authResponse(422, 'Enter a valid Philippine mobile number.');
+    }
+
+    $profile['phone'] = $phone;
+
+    $profile['name'] = implode(' ', array_filter([
+        $profile['firstName'],
+        $profile['middleName'],
+        $profile['lastName']
+    ]));
+
+    if (strlen($profile['name']) > 100) {
+        authResponse(422, 'Your complete name is too long.');
+    }
+
+    $username = $account['username'];
+
+    $saved = withShopData(
+        true,
+        static function (array &$data) use ($username, $profile): bool {
+            $key = strtolower($username);
+
+            if (!isset($data['customerAccounts'][$key])) {
+                return false;
+            }
+
+            foreach ($profile as $field => $value) {
+                $data['customerAccounts'][$key][$field] = $value;
+            }
+
+            $data['customerAccounts'][$key]['updatedAt'] = gmdate('c');
+            remsSyncCustomerContact($data, $username, $profile);
+            recordShopAudit($data, ['username'=>$username,'role'=>'customer'], 'Customer account', 'Customer updated personal information.');
+
+            $data['revision']++;
+
+            return true;
+        }
+    );
+
+    if (!$saved) {
+        authResponse(404, 'Customer account not found.');
+    }
+
+    $_SESSION['customer']['name'] = $profile['name'];
+
+    authResponse(
+        200,
+        'Your profile has been updated successfully.',
+        ['profile' => $profile]
+    );
+}
+
+function remsHandleGroomingQuote(): never
+{
+    $account = currentAccount();
+
+    if (!$account || $account['role'] !== 'customer') {
+        authResponse(403, 'Sign in as a customer.');
+    }
+
+    require_once __DIR__ . '/../shared/backend/grooming-reservation.php';
+
+    $input = shopInput('quotation', 30000);
+
+    $result = withShopData(
+        false,
+        static function (array $data) use ($account, $input): array {
+            requireModuleOnline($data, 'booking');
+
+            return [
+                'quotation' => remsGroomingQuotation(
+                    $data,
+                    $account['username'],
+                    $input
+                )
+            ];
+        }
+    );
+
+    authResponse(200, '', $result);
+}
+
 function handleCustomerPortal(string $action): never
 {
+    if ($action === 'customer_grooming_test') {
+        $account = currentAccount();
+        if (!$account || $account['role'] !== 'customer') authResponse(403, 'Sign in as a customer.');
+        // Local development only; never accept money through this endpoint.
+        if (!in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1','::1'], true) || !in_array($_SERVER['HTTP_HOST'] ?? '', ['127.0.0.1:8081','localhost:8081'], true)) authResponse(403, 'Local testing only.');
+        $input = shopInput('quotation', 7100000);
+        $input['developmentTest'] = true;
+        $input['paymentMethod'] ??= 'cash';
+        $result = withShopData(true, static function(array &$data) use ($account,$input): array {
+            requireModuleOnline($data, 'booking');
+            remsExpireGroomingReservations($data);
+            if (($input['operation'] ?? '') === 'cancel') {
+                $reason = $input['reason'] ?? '';
+                if (!is_string($reason) || trim($reason) === '' || strlen($reason) > 500) authResponse(422, 'Enter a cancellation reason (maximum 500 bytes).');
+                foreach ($data['groomingReservations'] ?? [] as $index => $candidate) {
+                    if (($candidate['id'] ?? '') !== ($input['reference'] ?? null) || ($candidate['username'] ?? '') !== strtolower($account['username'])) continue;
+                    if (($candidate['developmentTest'] ?? false) !== true || !in_array($candidate['status'], ['Awaiting Payment','Pending Payment Verification','Payment Rejected','Test Confirmed'], true)) authResponse(409, 'This reservation cannot be cancelled here.');
+                    $now = manilaNow();
+                    $start = new DateTimeImmutable($candidate['date'].' '.$candidate['time'], $now->getTimezone());
+                    if ($candidate['status'] === 'Test Confirmed' && $start < $now->modify('+24 hours')) authResponse(409, 'Confirmed appointments require 24 hours notice.');
+                    if ($start <= $now) authResponse(409, 'Appointment has already started.');
+                    $candidate['status'] = 'Cancelled';
+                    $candidate['cancellationReason'] = trim($reason);
+                    $candidate['history'][] = ['action'=>'Customer cancelled','actor'=>strtolower($account['username']),'date'=>$now->format(DATE_ATOM)];
+                    $data['groomingReservations'][$index] = $candidate;
+                    $data['revision']++;
+                    return ['reference'=>$candidate['id'], 'portal'=>customerPortal($data,$account['username'],true)];
+                }
+                authResponse(404, 'Reservation not found.');
+            }
+            if (($input['operation'] ?? '') === 'resubmit') {
+                $row = remsResubmitGroomingProof($data, $account['username'], $input);
+            } else {
+                $row = remsCreateGroomingReservation($data, $account['username'], $input);
+            }
+            return ['reference'=>$row['id'], 'portal'=>customerPortal($data,$account['username'],true)];
+        });
+        authResponse(200, '', $result);
+    }
+    if ($action === 'customer_hotel_quote' || $action === 'customer_hotel_hold') {
+        $account = currentAccount();
+        if (!$account || $account['role'] !== 'customer') authResponse(403, 'Sign in as a customer.');
+        require_once __DIR__ . '/../shared/backend/hotel-quotation.php';
+        $input = shopInput('quotation', $action === 'customer_hotel_hold' ? 7100000 : 30000);
+        $result = withShopData($action === 'customer_hotel_hold', static function(array &$data) use ($account, $input, $action): array {
+            if ($action === 'customer_hotel_hold' && ($input['operation'] ?? '') === 'cancel') {
+                // Allow cancellation even while new bookings are paused, to release the customer's active test hold.
+                $row = remsCancelHotelTestHold($data, $account['username'], $input, manilaNow());
+                return ['reservation' => $row, 'portal' => customerPortal($data, $account['username'], true)];
+            }
+            requireModuleOnline($data, 'booking');
+            if ($action === 'customer_hotel_hold') {
+                if (isset($input['operation'])) authResponse(422, 'Invalid hotel reservation operation.');
+                $row = remsHotelCreateTestHold($data, $account['username'], $input);
+                return ['reservation' => $row, 'portal' => customerPortal($data, $account['username'], true)];
+            }
+            return ['quotation' => remsHotelQuotation($data, $account['username'], $input)];
+        });
+        authResponse(200, '', $result);
+    }
+    if ($action === 'customer_grooming_quote') {
+        remsHandleGroomingQuote();
+    }
+
     $account = currentAccount();
 
     if (!$account) {
@@ -859,8 +1282,9 @@ function handleCustomerPortal(string $action): never
         authResponse(403, 'This action is unavailable for your account.');
     }
 
-    if ($action === 'customer_email_otp') remsRequestCustomerEmailOtp($account['username']);
-    if ($action === 'customer_sms_otp') remsRequestCustomerSmsOtp($account['username']);
+    if (in_array($action, ['customer_email_otp', 'customer_sms_otp', 'customer_verify_pet_email', 'customer_verify_pet_sms'], true)) {
+        authResponse(410, 'Pet contact verification has been replaced by account email verification.');
+    }
 
     refreshBookingDeadlines();
 
@@ -914,7 +1338,25 @@ function handleCustomerPortal(string $action): never
             }
 
             if ($action === 'customer_book') {
-                $message = bookCustomerAppointment($data, $account['username'], $mail);
+
+                // REMS_GROOMING_PAYMENT_GUARD
+                $bookingInput = shopInput('booking', 3000);
+
+                if (($bookingInput['service'] ?? '') !== 'Pet Hotel Check-in') {
+                    authResponse(
+                        409,
+                        'Please use the Grooming Reservation and Payment workflow.'
+                    );
+                }
+
+                if (empty($bookingInput['rescheduleRef'])) {
+                    authResponse(409, 'New hotel reservations are temporarily disabled while the test payment workflow is being prepared.');
+                }
+                $message = bookCustomerAppointment(
+                    $data,
+                    $account['username'],
+                    $mail
+                );
             }
 
             if ($action === 'customer_order') {

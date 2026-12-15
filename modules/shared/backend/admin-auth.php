@@ -544,12 +544,18 @@ function handleAdminRequest(): void
     // Customer requests
     if (in_array($action, [
         'customer_signup',
+        'customer_signup_otp',
+        'customer_update_profile',
         'customer_read',
         'customer_email_otp',
         'customer_verify_pet_email',
         'customer_sms_otp',
         'customer_verify_pet_sms',
         'customer_register_pet',
+        'customer_grooming_test',
+        'customer_hotel_quote',
+        'customer_hotel_hold',
+        'customer_grooming_quote',
         'customer_book',
         'customer_order',
         'customer_admin_list',
@@ -560,8 +566,16 @@ function handleAdminRequest(): void
     ], true)) {
 
         try {
+            if ($action === 'customer_signup_otp') {
+                authResponse(410, 'Registration verification codes are no longer required.');
+            }
+
             if ($action === 'customer_signup') {
                 handleCustomerSignup();
+            }
+
+            if ($action === 'customer_update_profile') {
+                remsUpdateCustomerProfile();
             }
 
             handleCustomerPortal($action);

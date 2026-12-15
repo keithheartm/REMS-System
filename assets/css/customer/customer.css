@@ -1448,3 +1448,3899 @@
     #portal-history #refresh-activity { min-height: 40px; }
 }
 
+
+
+/* My Pets Pagination */
+.portal-pet-pagination {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid #e8e0d5;
+    text-align: center;
+}
+
+.portal-pet-pagination[hidden] {
+    display: none;
+}
+
+.portal-pet-page-summary {
+    margin: 0 0 12px;
+    font-size: 12px;
+    color: #756b60;
+}
+
+.portal-pet-page-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.portal-pet-page-controls button {
+    min-width: 34px;
+    padding: 7px 10px;
+    font-size: 12px;
+    border-radius: 6px;
+}
+
+.portal-pet-page-controls button.is-active {
+    background: #b74720;
+    border-color: #b74720;
+    color: #ffffff;
+}
+
+.portal-pet-page-controls button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* REMS - Pet Management UI Refinement */
+
+#portal-pet-management .portal-booking-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 20px;
+}
+
+#portal-pet-management .portal-card {
+    padding: 20px;
+    border-radius: 12px;
+    min-width: 0;
+}
+
+#portal-pet-form {
+    display: grid;
+    gap: 14px;
+}
+
+#portal-pet-form label {
+    display: grid;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+#portal-pet-form input,
+#portal-pet-form select {
+    width: 100%;
+    min-height: 42px;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    border: 1px solid #dedbd5;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #38291e;
+    font: inherit;
+}
+
+#portal-pet-form .retail-select-picker {
+    display: grid;
+    padding: 0;
+    background: transparent;
+    border: none;
+    gap: 6px;
+}
+
+#portal-pet-form .retail-select-picker span {
+    background: transparent;
+    padding: 0;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+#portal-pet-form select {
+    appearance: auto;
+    cursor: pointer;
+}
+
+#portal-pet-form input:focus,
+#portal-pet-form select:focus {
+    outline: none;
+    border-color: #b74720;
+    box-shadow: 0 0 0 2px rgba(183,71,32,.10);
+}
+
+#portal-pet-form input::placeholder {
+    color: #99938b;
+    font-weight: 400;
+}
+
+#portal-pet-form .portal-help {
+    font-size: 12px;
+    line-height: 1.6;
+    color: #807467;
+    margin: 0;
+}
+
+#portal-register-pet {
+    width: 100%;
+    min-height: 42px;
+    border-radius: 8px;
+    font-weight: 600;
+}
+
+#portal-registered-pets img {
+    width: 48px !important;
+    height: 48px !important;
+    max-width: 48px !important;
+    object-fit: cover;
+    border-radius: 8px;
+    flex-shrink: 0;
+}
+
+#portal-pet-pagination {
+    margin-top: 16px;
+    text-align: center;
+}
+
+@media (max-width: 768px) {
+    #portal-pet-management .portal-booking-grid {
+        grid-template-columns: 1fr;
+    }
+
+    #portal-pet-management .portal-card {
+        padding: 16px;
+    }
+}
+
+/* End Pet Management UI Refinement */
+
+
+/* FINAL PET MANAGEMENT DESIGN */
+
+#portal-pet-management .portal-booking-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 16px;
+}
+
+#portal-pet-management .portal-card {
+    padding: 18px;
+    border-radius: 10px;
+    min-width: 0;
+}
+
+#portal-pet-management .portal-card h2 {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 14px;
+}
+
+#portal-pet-form {
+    display: grid;
+    gap: 10px;
+}
+
+#portal-pet-form label {
+    display: grid;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+#portal-pet-form input,
+#portal-pet-form select {
+    width: 100%;
+    height: 38px;
+    min-height: 38px;
+    box-sizing: border-box;
+    padding: 8px 13px;
+    border: 1px solid #dedbd5;
+    border-radius: 20px;
+    background: #ffffff;
+    color: #38291e;
+    font-size: 13px;
+}
+
+#portal-pet-form .retail-select-picker {
+    display: grid;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    gap: 5px;
+}
+
+#portal-pet-form .retail-select-picker span {
+    background: transparent;
+    padding: 0;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+#portal-pet-form select {
+    appearance: none;
+    padding-right: 32px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23766b60' stroke-width='1.8'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+}
+
+#portal-pet-form input[type="file"] {
+    height: auto;
+    border-radius: 6px;
+    padding: 7px;
+}
+
+#portal-pet-form input[type="file"]::file-selector-button {
+    border: 0;
+    background: transparent;
+    color: #38291e;
+    cursor: pointer;
+    padding: 3px 8px;
+}
+
+#portal-pet-form .portal-help {
+    font-size: 12px;
+    line-height: 1.5;
+    margin: 0;
+}
+
+#portal-register-pet {
+    width: 100%;
+    min-height: 38px;
+    border-radius: 6px;
+    background: #b74720;
+    color: white;
+    font-weight: 600;
+}
+
+#portal-registered-pets img {
+    width: 48px !important;
+    height: 48px !important;
+    max-width: 48px !important;
+    min-width: 48px !important;
+    object-fit: cover;
+    border-radius: 10px;
+    flex-shrink: 0;
+}
+
+#portal-pet-pagination {
+    margin-top: 14px;
+    font-size: 12px;
+}
+
+#portal-pet-pagination button {
+    min-width: 28px;
+    min-height: 28px;
+    padding: 4px 8px;
+    border-radius: 5px;
+    font-size: 12px;
+}
+
+@media (max-width: 768px) {
+    #portal-pet-management .portal-booking-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* END FINAL PET MANAGEMENT DESIGN */
+
+
+
+/* REMS Modern Pet Management */
+
+#portal-pet-form .pet-species-field {
+    display: grid;
+    gap: 6px;
+    position: static;
+}
+
+#portal-pet-form .pet-species-select {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    min-height: 42px;
+    border: 1px solid #dedbd5;
+    border-radius: 24px;
+    padding: 10px 36px 10px 14px;
+    background-color: #fff;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23766b60' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+#portal-pet-form .pet-species-select:focus {
+    border-color: #b74720;
+    outline: 2px solid rgba(183, 71, 32, .12);
+}
+
+#portal-pet-form .pet-size-field {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+
+#portal-pet-form .pet-size-field legend {
+    padding: 0;
+    margin-bottom: 8px;
+    font-size: inherit;
+    font-weight: 500;
+}
+
+#portal-pet-form .pet-size-options {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+#portal-pet-form .pet-size-option {
+    position: relative;
+    display: block;
+    margin: 0;
+    cursor: pointer;
+}
+
+#portal-pet-form .pet-size-option input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    margin: 0;
+    padding: 0;
+}
+
+#portal-pet-form .pet-size-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 105px;
+    padding: 12px 6px;
+    border: 1px solid #dedbd5;
+    border-radius: 12px;
+    background: #fff;
+    color: #59483b;
+    transition: background .18s ease,
+                border-color .18s ease,
+                color .18s ease;
+}
+
+#portal-pet-form .pet-size-icon {
+    width: 34px;
+    height: 34px;
+    color: #a79787;
+}
+
+#portal-pet-form .size-small {
+    transform: scale(.65);
+}
+
+#portal-pet-form .size-medium {
+    transform: scale(.82);
+}
+
+#portal-pet-form .pet-size-name {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#portal-pet-form .pet-size-indicator {
+    width: 13px;
+    height: 13px;
+    border: 1px solid #c7bfb5;
+    border-radius: 50%;
+}
+
+#portal-pet-form .pet-size-option:hover .pet-size-card {
+    border-color: #b74720;
+}
+
+#portal-pet-form .pet-size-option input:checked + .pet-size-card {
+    border-color: #b74720;
+    background: #fff1e7;
+    color: #b74720;
+}
+
+#portal-pet-form .pet-size-option input:checked + .pet-size-card .pet-size-icon {
+    color: #b74720;
+}
+
+#portal-pet-form .pet-size-option input:checked + .pet-size-card .pet-size-indicator {
+    border: 4px solid #b74720;
+    background: #fff;
+}
+
+#portal-pet-form .pet-size-option input:focus-visible + .pet-size-card {
+    outline: 2px solid #b74720;
+    outline-offset: 3px;
+}
+
+#portal-pet-form .pet-size-field .portal-help {
+    margin: 7px 0 0;
+}
+
+#portal-registered-pets .portal-registered-pet img {
+    width: 48px;
+    height: 48px;
+    object-fit: cover;
+    border-radius: 9px;
+    flex-shrink: 0;
+}
+
+/* End REMS Modern Pet Management */
+
+
+/* REMS Minimal Pet Size Selection */
+
+#portal-pet-form .pet-size-icon,
+#portal-pet-form .pet-size-indicator {
+    display: none;
+}
+
+#portal-pet-form .pet-size-options {
+    gap: 8px;
+}
+
+#portal-pet-form .pet-size-card {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 10px 8px;
+    border-radius: 8px;
+    background: #ffffff;
+    border: 1px solid #dedbd5;
+    color: #59483b;
+}
+
+#portal-pet-form .pet-size-name {
+    font-size: 13px;
+    font-weight: 500;
+}
+
+#portal-pet-form .pet-size-option:hover .pet-size-card {
+    border-color: #b74720;
+    background: #faf7f2;
+}
+
+#portal-pet-form .pet-size-option input:checked + .pet-size-card {
+    background: #fff1e7;
+    border-color: #b74720;
+    color: #b74720;
+}
+
+#portal-pet-form .pet-size-option input:checked
++ .pet-size-card .pet-size-name {
+    font-weight: 600;
+}
+
+#portal-pet-form .pet-size-field .portal-help {
+    margin-top: 6px;
+    font-size: 12px;
+}
+
+/* End REMS Minimal Pet Size Selection */
+
+
+/* REMS Modern Species Dropdown */
+
+#portal-pet-form .rems-species-dropdown {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+}
+
+#portal-pet-form .rems-native-species {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+#portal-pet-form .rems-species-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 42px;
+    box-sizing: border-box;
+    padding: 10px 14px;
+    border: 1px solid #dedbd5;
+    border-radius: 24px;
+    background: #fff;
+    color: #38291e;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+#portal-pet-form .rems-species-trigger:hover,
+#portal-pet-form .rems-species-trigger[aria-expanded="true"] {
+    border-color: #b74720;
+}
+
+#portal-pet-form .rems-species-trigger:focus-visible {
+    outline: 2px solid #b74720;
+    outline-offset: 2px;
+}
+
+#portal-pet-form .rems-species-trigger svg {
+    width: 15px;
+    height: 15px;
+    color: #807467;
+    transition: transform .15s ease;
+}
+
+#portal-pet-form .rems-species-trigger[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+}
+
+#portal-pet-form .rems-species-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    z-index: 100;
+    padding: 5px;
+    border: 1px solid #e5ded5;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(56, 41, 30, .12);
+    max-height: 240px;
+    overflow-y: auto;
+}
+
+#portal-pet-form .rems-species-menu[hidden] {
+    display: none !important;
+}
+
+#portal-pet-form .rems-species-option {
+    display: block;
+    padding: 10px 12px;
+    border-radius: 7px;
+    color: #38291e;
+    font-size: 13px;
+    cursor: pointer;
+    outline: none;
+}
+
+#portal-pet-form .rems-species-option:hover,
+#portal-pet-form .rems-species-option:focus {
+    background: #f8f3eb;
+}
+
+#portal-pet-form .rems-species-option[aria-selected="true"] {
+    background: #fff1e7;
+    color: #b74720;
+    font-weight: 600;
+}
+
+#portal-pet-form .rems-species-option:focus-visible {
+    outline: 1px solid #b74720;
+    outline-offset: -1px;
+}
+
+/* End REMS Modern Species Dropdown */
+
+
+/* REMS Final My Pets Pagination */
+
+#portal-pet-pagination {
+    margin-top: 16px;
+    text-align: center;
+}
+
+#portal-pet-pagination .portal-pet-page-summary {
+    margin: 0 0 8px;
+    font-size: 12px;
+    color: #807467;
+    text-align: center;
+}
+
+#portal-pet-pagination .portal-pet-page-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+#portal-pet-pagination button {
+    min-width: 26px;
+    min-height: 26px;
+    padding: 3px 7px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #59483b;
+    font-size: 12px;
+    box-shadow: none;
+}
+
+#portal-pet-pagination button.is-active {
+    background: #b74720;
+    color: #ffffff;
+}
+
+#portal-pet-pagination button:not(:disabled):not(.is-active):hover {
+    background: #f5e9dc;
+}
+
+#portal-pet-pagination button:disabled {
+    opacity: .35;
+    cursor: default;
+}
+
+#portal-pet-pagination button[aria-label="Previous page"],
+#portal-pet-pagination button[aria-label="Next page"] {
+    font-size: 19px;
+    line-height: 1;
+}
+
+/* End REMS Final My Pets Pagination */
+
+
+/* REMS estimated pet weight */
+
+.pet-weight-input {
+    position: relative;
+    width: 100%;
+}
+
+.pet-weight-input input {
+    width: 100%;
+    padding-right: 52px !important;
+    box-sizing: border-box;
+}
+
+.pet-weight-input > span {
+    position: absolute;
+    right: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 13px;
+    font-weight: 500;
+    color: #807467;
+    pointer-events: none;
+}
+
+.pet-weight-input input::-webkit-inner-spin-button,
+.pet-weight-input input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+
+/* REMS Customer Header Enhancement */
+
+.portal-header {
+    align-items: center;
+    gap: 20px;
+    padding: 12px 4%;
+    background: #fcfaf6;
+    border-bottom: 1px solid #e6e0d7;
+}
+
+.portal-header > .logo {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    margin: 0;
+}
+
+.portal-header nav {
+    align-items: center;
+    gap: 6px;
+}
+
+.portal-header nav button {
+    min-height: 42px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    transition: background-color .18s ease;
+}
+
+.portal-header nav button:hover {
+    background: #f5eee3;
+}
+
+.portal-header nav button[aria-current] {
+    background: #f9e6bd;
+    color: #49382e;
+    font-weight: 600;
+}
+
+.portal-header-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-shrink: 0;
+    gap: 10px;
+    margin: 0;
+}
+
+.portal-header-actions > form {
+    display: flex;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+}
+
+.portal-header-actions > .portal-notifications {
+    margin: 0;
+    padding: 0;
+}
+
+.portal-header-actions .portal-notifications > summary,
+.portal-header-actions .portal-logout-button {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 42px;
+    min-height: 42px;
+    margin: 0;
+    border: 1px solid #ded8cf;
+    border-radius: 9px;
+    background: #fffdfa;
+    color: #63452e;
+    box-shadow: none;
+    cursor: pointer;
+    transition:
+        background-color .18s ease,
+        border-color .18s ease,
+        color .18s ease;
+}
+
+.portal-header-actions .portal-notifications > summary {
+    position: relative;
+    width: 42px;
+    min-width: 42px;
+    padding: 0;
+    list-style: none;
+}
+
+.portal-notifications > summary::marker {
+    content: "";
+}
+
+.portal-notifications > summary::-webkit-details-marker {
+    display: none;
+}
+
+.portal-header-actions .portal-logout-button {
+    gap: 8px;
+    padding: 0 14px;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.portal-header-icon {
+    display: block;
+    flex-shrink: 0;
+    color: inherit;
+}
+
+.portal-header-actions .portal-notifications > summary:hover,
+.portal-header-actions .portal-logout-button:hover {
+    background: #f6ecdf;
+    border-color: #c9b49e;
+    color: #a94722;
+}
+
+.portal-header-actions .portal-notifications[open] > summary {
+    background: #f6e5d3;
+    border-color: #c9b49e;
+    color: #a94722;
+}
+
+.portal-header-actions summary:focus-visible,
+.portal-header-actions button:focus-visible {
+    outline: 2px solid #b74720;
+    outline-offset: 3px;
+}
+
+.portal-notification-count {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    min-width: 17px;
+    padding: 2px 4px;
+    border: 2px solid #fcfaf6;
+    border-radius: 20px;
+    background: #b74720;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 13px;
+    text-align: center;
+}
+
+.portal-notification-count[hidden] {
+    display: none !important;
+}
+
+.portal-notification-panel {
+    border-radius: 12px;
+    box-shadow: 0 12px 32px #35251720;
+}
+
+@media (max-width: 900px) {
+    .portal-header {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .portal-header > nav {
+        order: 3;
+        width: 100%;
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+
+    .portal-header-actions {
+        margin-left: auto;
+    }
+}
+
+@media (max-width: 480px) {
+    .portal-header {
+        padding: 12px 16px;
+    }
+
+    .portal-header > .logo .brand-logo {
+        width: 145px !important;
+    }
+
+    .portal-header nav {
+        gap: 3px;
+    }
+
+    .portal-header nav button {
+        padding: 8px;
+        font-size: 12px;
+    }
+
+    .portal-header-actions {
+        gap: 6px;
+    }
+
+    .portal-header-actions .portal-logout-button {
+        padding: 0 10px;
+    }
+}
+
+/* End REMS Customer Header Enhancement */
+
+/* REMS Customer Account and Profile */
+
+.portal-account-menu {
+    position: relative;
+    margin: 0;
+}
+
+.portal-account-trigger {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 42px;
+    padding: 0 13px;
+    border: 1px solid #ded8cf;
+    border-radius: 9px;
+    background: #fffdfa;
+    color: #63452e;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    list-style: none;
+    white-space: nowrap;
+}
+
+.portal-account-trigger::-webkit-details-marker {
+    display: none;
+}
+
+.portal-account-trigger::marker {
+    content: "";
+}
+
+.portal-account-trigger:hover,
+.portal-account-menu[open] > summary {
+    background: #f6ecdf;
+    border-color: #c9b49e;
+}
+
+.portal-account-panel {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    z-index: 100;
+    box-sizing: border-box;
+    width: 260px;
+    padding: 10px;
+    border: 1px solid #e4dcd2;
+    border-radius: 12px;
+    background: #fffdfa;
+    box-shadow: 0 12px 32px #35251720;
+}
+
+.portal-account-identity {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 10px 8px 14px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid #e9e1d7;
+}
+
+.portal-account-identity strong {
+    display: block;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.portal-account-identity small {
+    display: block;
+    margin-top: 4px;
+    font-size: 11px;
+    color: #857568;
+}
+
+.portal-profile-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: #f2e5d2;
+    color: #79543a;
+}
+
+.portal-account-option,
+.portal-account-panel .portal-logout-button {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    min-height: 40px;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: #63452e;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.portal-account-option:hover,
+.portal-account-panel .portal-logout-button:hover {
+    background: #f5ecdf;
+}
+
+.portal-account-panel form {
+    margin: 6px 0 0;
+    padding-top: 6px;
+    border-top: 1px solid #e9e1d7;
+}
+
+.portal-account-panel .portal-logout-button {
+    color: #b74720;
+}
+
+.portal-profile-dialog {
+    box-sizing: border-box;
+    width: min(620px, calc(100vw - 28px));
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 26px;
+    border: 1px solid #e4dcd2;
+    border-radius: 16px;
+    background: #faf8f3;
+    color: #49382e;
+}
+
+.portal-profile-dialog::backdrop {
+    background: rgba(35, 25, 18, .45);
+}
+
+.portal-profile-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.portal-profile-heading h2 {
+    margin: 0 0 5px;
+    font-size: 24px;
+}
+
+.portal-profile-heading p {
+    margin: 0;
+    font-size: 13px;
+    color: #857568;
+}
+
+.portal-profile-close {
+    border: 0;
+    background: transparent;
+    color: #79543a;
+    font-size: 25px;
+    cursor: pointer;
+}
+
+.portal-profile-banner {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 18px;
+    margin-bottom: 14px;
+    border: 1px solid #e4dcd2;
+    border-radius: 12px;
+    background: #fffdfa;
+}
+
+.portal-profile-avatar.large {
+    width: 64px;
+    height: 64px;
+}
+
+.portal-profile-banner h3 {
+    margin: 0 0 4px;
+    font-size: 18px;
+    overflow-wrap: anywhere;
+}
+
+.portal-profile-banner p {
+    margin: 0 0 7px;
+    font-size: 13px;
+    color: #857568;
+}
+
+.portal-profile-status {
+    font-size: 11px;
+    color: #52754a;
+}
+
+.portal-profile-section {
+    padding: 18px;
+    margin-bottom: 14px;
+    border: 1px solid #e4dcd2;
+    border-radius: 12px;
+    background: #fffdfa;
+}
+
+.portal-profile-section h3 {
+    margin: 0 0 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #e9e1d7;
+    font-size: 14px;
+}
+
+.portal-profile-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.portal-profile-grid span {
+    display: block;
+    margin-bottom: 5px;
+    color: #857568;
+    font-size: 12px;
+}
+
+.portal-profile-grid strong {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+.portal-profile-full {
+    grid-column: 1 / -1;
+}
+
+.portal-profile-note {
+    color: #857568;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.portal-profile-done {
+    width: 100%;
+    min-height: 40px;
+    border-radius: 8px;
+}
+
+@media (max-width: 480px) {
+    .portal-profile-dialog {
+        padding: 18px;
+    }
+
+    .portal-profile-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .portal-account-panel {
+        width: min(260px, calc(100vw - 32px));
+    }
+}
+
+/* End REMS Customer Account and Profile */
+
+/* REMS Editable Customer Profile */
+
+.portal-profile-dialog {
+    width: min(700px, calc(100vw - 28px));
+    padding: 22px;
+}
+
+.portal-profile-banner {
+    padding: 14px;
+    margin-bottom: 12px;
+}
+
+.portal-profile-section {
+    padding: 16px;
+    margin-bottom: 12px;
+}
+
+.portal-profile-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid #e9e1d7;
+}
+
+.portal-profile-section-heading h3 {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.portal-profile-edit-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 11px;
+    border: 1px solid #dfd1c1;
+    border-radius: 7px;
+    background: #fffdfa;
+    color: #b74720;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.portal-profile-edit-button:hover {
+    background: #f6ecdf;
+}
+
+#portal-profile-edit-form input:not([type="hidden"]) {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: 39px;
+    padding: 9px 11px;
+    border: 1px solid #ded5cd;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #49382e;
+    font-size: 13px;
+}
+
+#portal-profile-edit-form input:focus {
+    outline: 2px solid #b7472030;
+    border-color: #b74720;
+}
+
+.portal-profile-edit-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 18px;
+}
+
+.portal-profile-edit-actions button {
+    min-height: 38px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+#portal-profile-save {
+    border: 1px solid #b74720;
+    background: #b74720;
+    color: #fff;
+}
+
+#portal-profile-save:hover {
+    background: #9f3b19;
+}
+
+#portal-profile-save:disabled {
+    opacity: .55;
+    cursor: wait;
+}
+
+#portal-profile-message {
+    padding: 10px 12px;
+    margin: 12px 0 0;
+    border-radius: 7px;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+#portal-profile-message.success {
+    background: #edf4e9;
+    color: #45683b;
+}
+
+#portal-profile-message.error {
+    background: #fff0e9;
+    color: #a63c20;
+}
+
+.portal-profile-dialog [hidden] {
+    display: none !important;
+}
+
+@media (max-width: 480px) {
+    .portal-profile-dialog {
+        padding: 16px;
+    }
+
+    .portal-profile-edit-actions button {
+        flex: 1;
+    }
+}
+
+/* End REMS Editable Customer Profile */
+
+/* REMS Customer Home Dashboard */
+
+.rems-home-hero {
+    position: relative;
+    overflow: hidden;
+    padding: 44px;
+    background: linear-gradient(
+        115deg,
+        #f6e6cc,
+        #faf2e3
+    );
+    border: 1px solid #ead8bb;
+    border-radius: 18px;
+}
+
+.rems-home-hero-content {
+    position: relative;
+    z-index: 1;
+    max-width: 620px;
+}
+
+.rems-home-eyebrow {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #a65a31;
+    margin-bottom: 12px;
+}
+
+.rems-home-hero h1 {
+    margin: 0 0 12px;
+    font-size: clamp(30px, 4vw, 46px);
+    line-height: 1.15;
+    color: #643d2a;
+}
+
+.rems-home-hero p {
+    color: #795e49;
+    line-height: 1.7;
+    max-width: 480px;
+}
+
+.rems-home-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.rems-home-paw {
+    position: absolute;
+    right: 5%;
+    top: 50%;
+    transform: translateY(-50%) rotate(-18deg);
+    width: 220px;
+    color: #c58d4c;
+    opacity: .14;
+    pointer-events: none;
+}
+
+.rems-home-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 30px 0 15px;
+}
+
+.rems-home-section-heading h2 {
+    margin: 0;
+    font-size: 21px;
+    color: #643d2a;
+}
+
+.rems-home-section-heading p {
+    margin: 0;
+    font-size: 13px;
+    color: #80705f;
+}
+
+.rems-home-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.rems-home-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    gap: 7px;
+    padding: 22px;
+    background: #fffdf9;
+    border: 1px solid #e4ddd2;
+    border-radius: 14px;
+    color: #643d2a;
+    cursor: pointer;
+    transition:
+        border-color .2s,
+        transform .2s;
+}
+
+.rems-home-stat:hover {
+    border-color: #b74720;
+    transform: translateY(-2px);
+}
+
+.rems-home-stat svg {
+    width: 26px;
+    height: 26px;
+    color: #b74720;
+    margin-bottom: 6px;
+}
+
+.rems-home-stat strong {
+    font-size: 32px;
+    line-height: 1;
+}
+
+.rems-home-stat span {
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.rems-home-stat small {
+    color: #80705f;
+    font-size: 12px;
+}
+
+.rems-home-pets {
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fill,
+        minmax(170px, 1fr)
+    );
+    gap: 16px;
+}
+
+.rems-home-pet,
+.rems-home-add-pet {
+    box-sizing: border-box;
+    min-height: 190px;
+    border-radius: 14px;
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+}
+
+.rems-home-pet {
+    background: #fffdf9;
+    border: 1px solid #e4ddd2;
+    text-align: center;
+}
+
+.rems-home-pet-picture {
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: #f2e6d4;
+    display: grid;
+    place-items: center;
+    font-size: 28px;
+    color: #79543a;
+    margin-bottom: 8px;
+}
+
+.rems-home-pet-picture img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.rems-home-pet span,
+.rems-home-pet small {
+    font-size: 12px;
+    color: #80705f;
+}
+
+.rems-home-add-pet {
+    border: 1px dashed #c9ad8e;
+    background: #faf5eb;
+    color: #b74720;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.rems-home-add-pet:hover {
+    background: #f6e8d3;
+    border-color: #b74720;
+}
+
+@media (max-width: 700px) {
+
+    .rems-home-hero {
+        padding: 26px;
+    }
+
+    .rems-home-paw {
+        width: 140px;
+    }
+
+    .rems-home-stats {
+        grid-template-columns: 1fr;
+    }
+
+    .rems-home-pets {
+        grid-template-columns: repeat(
+            2,
+            minmax(0, 1fr)
+        );
+    }
+}
+
+@media (max-width: 380px) {
+
+    .rems-home-pets {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* End REMS Customer Home Dashboard */
+
+
+/* REMS Pet Management Redesign */
+
+.rems-pet-heading {
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.rems-my-pets {
+    padding: 24px;
+}
+
+.rems-my-pets-heading {
+    margin-bottom: 20px;
+}
+
+.rems-my-pets-heading h2 {
+    margin: 0 0 6px;
+    color: #643d2a;
+}
+
+.rems-my-pets-heading p {
+    color: #80705f;
+    font-size: 13px;
+    margin: 0;
+}
+
+#portal-registered-pets {
+    display: grid;
+    grid-template-columns:
+        repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+    align-items: start;
+}
+
+#portal-registered-pets > * {
+    min-width: 0;
+}
+
+.rems-add-pet-dialog {
+    width: min(580px, calc(100% - 28px));
+    max-height: 90vh;
+    padding: 0;
+    border: 1px solid #e4ddd2;
+    border-radius: 18px;
+    background: #fffdf9;
+    color: #643d2a;
+    box-shadow: 0 20px 80px #38281933;
+    overflow: auto;
+}
+
+.rems-add-pet-dialog::backdrop {
+    background: rgba(45, 30, 20, .48);
+    backdrop-filter: blur(3px);
+}
+
+.rems-add-pet-content {
+    padding: 26px;
+}
+
+.rems-add-pet-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 22px;
+}
+
+.rems-add-pet-header h2 {
+    font-size: 24px;
+    margin: 0 0 6px;
+}
+
+.rems-add-pet-header p {
+    font-size: 13px;
+    color: #80705f;
+    margin: 0;
+}
+
+.rems-pet-modal-close {
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 50%;
+    background: #f4ece1;
+    color: #643d2a;
+    font-size: 24px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.rems-add-pet-dialog #portal-pet-form {
+    display: grid;
+    gap: 16px;
+}
+
+.rems-add-pet-dialog input,
+.rems-add-pet-dialog select {
+    box-sizing: border-box;
+    max-width: 100%;
+}
+
+.rems-add-pet-dialog #portal-register-pet {
+    width: 100%;
+    min-height: 44px;
+    border-radius: 9px;
+}
+
+.rems-pet-photo-preview {
+    width: 100px;
+    height: 100px;
+    border: 1px dashed #c9ad8e;
+    border-radius: 14px;
+    background: #f7efe3;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    margin: 0 auto;
+}
+
+.rems-pet-photo-preview span {
+    font-size: 12px;
+    color: #96785c;
+}
+
+.rems-pet-photo-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.rems-pet-photo-preview [hidden] {
+    display: none !important;
+}
+
+@media (max-width: 600px) {
+
+    .rems-add-pet-content {
+        padding: 20px;
+    }
+
+    #portal-registered-pets {
+        grid-template-columns: 1fr;
+    }
+
+    .rems-pet-heading > button {
+        width: 100%;
+    }
+}
+
+/* End REMS Pet Management Redesign */
+
+
+/* REMS Modern Pet Profile Cards */
+
+#portal-pet-management .portal-heading {
+    margin-bottom: 26px;
+}
+
+#portal-open-add-pet {
+    min-height: 42px;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#portal-pet-management .rems-my-pets {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+}
+
+#portal-pet-management .rems-my-pets-heading {
+    margin-bottom: 18px;
+}
+
+#portal-pet-management .rems-my-pets-heading h2 {
+    font-size: 20px;
+    font-weight: 600;
+    color: #39291e;
+}
+
+#portal-registered-pets {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    align-items: stretch;
+}
+
+#portal-registered-pets .rems-modern-pet-card {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-width: 0;
+    padding: 22px;
+    background: #ffffff;
+    border: 1px solid #e5dfd6;
+    border-radius: 14px;
+    box-shadow: 0 3px 10px rgba(70, 43, 25, .035);
+    transition:
+        border-color .2s,
+        box-shadow .2s,
+        transform .2s;
+}
+
+#portal-registered-pets .rems-modern-pet-card:hover {
+    border-color: #cfb89e;
+    box-shadow: 0 5px 18px rgba(70, 43, 25, .07);
+    transform: translateY(-2px);
+}
+
+.rems-pet-card-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.rems-pet-avatar {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 76px;
+    height: 76px;
+    overflow: hidden;
+    border-radius: 50%;
+    background: #f2e6d4;
+    color: #79543a;
+    font-size: 28px;
+    font-weight: 600;
+}
+
+.rems-pet-avatar img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.rems-pet-identity {
+    flex: 1;
+    min-width: 0;
+}
+
+.rems-pet-identity .rems-pet-name {
+    font-size: 19px;
+    line-height: 1.3;
+    font-weight: 650;
+    color: #35271e;
+    margin: 0 0 5px;
+    overflow-wrap: anywhere;
+}
+
+.rems-pet-identity .rems-pet-breed {
+    color: #80705f;
+    font-size: 13px;
+    margin: 0 0 5px;
+    overflow-wrap: anywhere;
+}
+
+.rems-pet-size-label {
+    font-size: 12px;
+    color: #a65a31;
+    font-weight: 500;
+}
+
+.rems-pet-information {
+    border-top: 1px solid #ebe5dc;
+    padding-top: 14px;
+    display: grid;
+    gap: 12px;
+}
+
+.rems-pet-info-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    font-size: 13px;
+}
+
+.rems-pet-info-label {
+    color: #80705f;
+    flex-shrink: 0;
+}
+
+.rems-pet-info-value {
+    color: #35271e;
+    font-weight: 500;
+    text-align: right;
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+
+#portal-registered-pets .rems-view-pet-button {
+    display: block;
+    width: 100%;
+    min-height: 42px;
+    margin-top: auto;
+    padding: 10px 16px;
+    border: 1px solid #dfd6ca;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #a65a31;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background .2s, border-color .2s;
+}
+
+#portal-registered-pets .rems-view-pet-button:hover {
+    background: #faf1e6;
+    border-color: #b74720;
+}
+
+#portal-pet-pagination {
+    margin-top: 24px;
+    padding-top: 16px;
+}
+
+/* Pet Profile Modal */
+
+.rems-pet-profile-dialog {
+    box-sizing: border-box;
+    width: min(460px, calc(100% - 28px));
+    max-height: 90vh;
+    overflow: auto;
+    padding: 0;
+    border: 1px solid #e4ddd2;
+    border-radius: 18px;
+    background: #fffdf9;
+    color: #35271e;
+    box-shadow: 0 20px 70px #38281933;
+}
+
+.rems-pet-profile-dialog::backdrop {
+    background: rgba(45, 30, 20, .48);
+    backdrop-filter: blur(3px);
+}
+
+.rems-pet-profile-content {
+    padding: 26px;
+}
+
+.rems-pet-profile-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.rems-pet-profile-heading h2 {
+    margin: 0;
+    font-size: 21px;
+}
+
+.rems-profile-pet-identity {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 22px 0;
+}
+
+.rems-profile-pet-identity .rems-pet-avatar {
+    width: 100px;
+    height: 100px;
+}
+
+.rems-profile-pet-identity h2 {
+    font-size: 23px;
+    margin: 12px 0 4px;
+}
+
+.rems-profile-pet-identity p {
+    margin: 0;
+    color: #80705f;
+    font-size: 13px;
+}
+
+.rems-profile-pet-information {
+    display: grid;
+    gap: 15px;
+    padding: 20px;
+    background: #f8f4ed;
+    border: 1px solid #ebe3d7;
+    border-radius: 12px;
+}
+
+.rems-profile-done {
+    width: 100%;
+    min-height: 44px;
+    margin-top: 22px;
+    border-radius: 8px;
+}
+
+@media (max-width: 650px) {
+
+    #portal-registered-pets {
+        grid-template-columns: 1fr;
+        gap: 14px;
+    }
+
+    #portal-registered-pets .rems-modern-pet-card {
+        padding: 18px;
+    }
+
+    .rems-pet-avatar {
+        width: 64px;
+        height: 64px;
+    }
+
+    .rems-pet-profile-content {
+        padding: 20px;
+    }
+}
+
+/* End REMS Modern Pet Profile Cards */
+
+/* Final Add New Pet layout */
+#portal-add-pet-dialog { width:min(650px,calc(100% - 24px)); background:#faf8f3; }
+#portal-add-pet-dialog .rems-add-pet-content {padding:22px;}
+#portal-add-pet-dialog .rems-add-pet-header {margin-bottom:12px;}
+#portal-add-pet-dialog #portal-pet-form {gap:10px;}
+#portal-pet-form label {display:grid;gap:5px;font-size:13px;min-width:0;}
+#portal-pet-form input:not([type=checkbox]):not([type=file]), #portal-pet-form select {width:100%;min-width:0;min-height:36px;border:1px solid #ded8ce;border-radius:5px;padding:7px 10px;background:#fffdf9;}
+#portal-pet-form input[readonly] {background:#efebe4!important;}
+#portal-pet-form [hidden] {display:none!important;}
+#portal-pet-form .rems-photo-field {display:grid;justify-items:center;gap:5px;position:relative;margin-bottom:5px;}
+#portal-pet-form .rems-pet-photo-preview {display:grid;place-items:center;cursor:pointer;width:86px;height:86px;}
+#portal-pet-photo-placeholder {display:grid;justify-items:center;gap:4px;}
+#rems-pet-photo {position:absolute;opacity:0;width:86px;height:86px;top:0;left:50%;transform:translateX(-50%);cursor:pointer;}
+#portal-pet-form .rems-photo-field:focus-within .rems-pet-photo-preview {outline:2px solid #b74720;}
+#portal-pet-form .rems-pet-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+#portal-pet-form .rems-unknown-birthday {grid-column:1/-1;display:flex;align-items:center;gap:6px;}
+#portal-pet-form .rems-unknown-birthday input {width:auto;}
+#portal-pet-form .rems-combo {position:relative;min-width:0;}
+#portal-pet-form .rems-combo input {padding-right:38px!important;}
+#portal-pet-form .rems-combo-toggle {position:absolute;right:2px;bottom:2px;width:32px;height:32px;padding:0;border:0;background:transparent;cursor:pointer;}
+#portal-pet-form .rems-combo-list {position:absolute;top:100%;left:0;right:0;z-index:5;max-height:150px;overflow:auto;background:#fffdf9;border:1px solid #ded8ce;border-radius:5px;box-shadow:0 5px 15px #38281922;}
+#portal-pet-form .rems-combo-list button {display:block;width:100%;text-align:left;padding:8px;border:0;background:transparent;color:#643d2a;cursor:pointer;}
+#portal-pet-form .rems-combo-list button:hover,#portal-pet-form .rems-combo-list button:focus {background:#f3e8d5;}
+#portal-pet-form .rems-pet-actions {display:grid;grid-template-columns:1fr 1fr;gap:10px;border-top:1px solid #ded8ce;padding-top:12px;}
+@media(max-width:420px){#portal-pet-form .rems-pet-fields{grid-template-columns:1fr;}#portal-add-pet-dialog .rems-add-pet-content{padding:15px;}}
+
+/* Add New Pet dropdown corrections only */
+#portal-pet-form .rems-species-choice {position:relative;display:grid;gap:5px;min-width:0;}
+#portal-pet-form #rems-species-native {position:absolute;width:1px;height:1px;min-height:0;padding:0;opacity:0;pointer-events:none;clip-path:inset(50%);}
+#portal-pet-form .rems-species-trigger {width:100%;min-height:36px;text-align:left;font:inherit;color:inherit;border:1px solid #ded8ce;border-radius:5px;padding:7px 36px 7px 10px;background:#fffdf9 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23766b60' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;cursor:pointer;}
+#portal-pet-form .rems-combo-toggle {display:grid;place-items:center;right:2px;bottom:2px;width:32px;height:32px;min-height:0;line-height:1;color:#766b60;border:0;box-shadow:none;}
+#portal-pet-form .rems-combo-toggle svg {display:block;pointer-events:none;}
+#portal-pet-form input[name=weight_kg] {appearance:textfield;-moz-appearance:textfield;}
+#portal-pet-form input[name=weight_kg]::-webkit-inner-spin-button,#portal-pet-form input[name=weight_kg]::-webkit-outer-spin-button {-webkit-appearance:none;margin:0;}
+#portal-pet-form .rems-combo-list {z-index:20;max-height:160px;overscroll-behavior:contain;}
+#portal-pet-form .rems-combo-list button {min-height:32px;font:inherit;border-radius:0;box-shadow:none;}
+#portal-pet-form .rems-combo-hint {padding:8px;color:#766b60;font-size:12px;}
+#portal-pet-form .rems-species-trigger:focus-visible,#portal-pet-form .rems-combo-toggle:focus-visible {outline:2px solid #b74720;outline-offset:1px;}
+
+/* REMS: Breed field single-border correction */
+
+#portal-pet-form input#portal-pet-breed {
+    border: 1px solid #ded8ce !important;
+    border-radius: 5px !important;
+    box-shadow: none !important;
+    outline: none;
+    width: 100%;
+    box-sizing: border-box;
+    padding-right: 38px !important;
+}
+
+#portal-pet-form input#portal-pet-breed:focus {
+    border-color: #b74720 !important;
+    box-shadow: none !important;
+}
+
+#portal-pet-form .rems-combo:has(#portal-pet-breed),
+#portal-pet-form .rems-combo:has(#portal-pet-breed) > label {
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+}
+
+#portal-pet-form .rems-combo:has(#portal-pet-breed) > .rems-combo-toggle {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    display: grid;
+    place-items: center;
+}
+
+
+/* REMS gender-only dropdown */
+#portal-pet-form #rems-gender-native {position:absolute;width:1px;height:1px;min-height:0;padding:0;opacity:0;pointer-events:none;clip-path:inset(50%);}
+
+/* REMS Grooming Phase One - scoped customer form */
+
+#rems-grooming-details {
+    display: grid;
+    gap: 12px;
+}
+
+#rems-grooming-details [hidden],
+#rems-grooming-details[hidden],
+#portal-booking-form > label[hidden] {
+    display: none !important;
+}
+
+#rems-grooming-details .rg-card {
+    border: 1px solid #ded8ce;
+    background: #fffdf9;
+    border-radius: 8px;
+    padding: 14px;
+    display: grid;
+    gap: 12px;
+}
+
+#rems-grooming-details .rg-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+#rems-grooming-details .rg-services,
+#rems-grooming-details .rg-customization,
+#rems-grooming-details .rg-health-section {
+    display: grid;
+    gap: 12px;
+}
+
+#rems-grooming-details label {
+    display: grid;
+    gap: 6px;
+    font-size: 13px;
+    color: #49372c;
+}
+
+#rems-grooming-details select,
+#rems-grooming-details textarea {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid #ded8ce;
+    border-radius: 5px;
+    background: #fffdf9;
+    color: #49372c;
+    padding: 10px;
+    font: inherit;
+}
+
+#rems-grooming-details select:focus,
+#rems-grooming-details textarea:focus {
+    outline: none;
+    border-color: #b74720;
+}
+
+#rems-grooming-details textarea {
+    min-height: 65px;
+    resize: vertical;
+}
+
+#rems-grooming-details .rg-health-section {
+    border-top: 1px solid #e5ded3;
+    padding-top: 12px;
+}
+
+#rems-grooming-details .rg-extra {
+    border: 1px solid #e5ded3;
+    border-radius: 6px;
+    padding: 10px;
+}
+
+#rems-grooming-details .rg-extra summary {
+    color: #a74623;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+#rems-grooming-details .rg-extra label {
+    margin-top: 10px;
+}
+
+#rems-grooming-details .rg-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+#rems-grooming-details .rg-check input {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    accent-color: #b74720;
+}
+
+#rems-grooming-details .rg-remove,
+#rems-grooming-details .rems-grooming-add {
+    background: transparent;
+    color: #a74623;
+    border: 1px solid #d9bba2;
+    border-radius: 6px;
+    padding: 8px 12px;
+    cursor: pointer;
+}
+
+#rems-grooming-details button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+#rems-grooming-details .rems-grooming-note {
+    background: #fcf0d9;
+    color: #76502e;
+    padding: 10px;
+    border-radius: 5px;
+    font-size: 12px;
+}
+
+#rems-grooming-details .rems-grooming-intro,
+#rems-grooming-details .rems-grooming-preview {
+    color: #89786b;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+
+/* REMS simplified grooming fields */
+
+#rems-grooming-details .rg-help {
+    color: #89786b;
+    font-size: 11px;
+    line-height: 1.5;
+    font-weight: 400;
+}
+
+#rems-grooming-details .rg-assessment {
+    padding: 10px;
+    background: #fcf0d9;
+    color: #76502e;
+    border-radius: 5px;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+#rems-grooming-details .rg-native-select {
+    display: none !important;
+}
+
+#rems-grooming-details .rg-dropdown {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+}
+
+#rems-grooming-details .rg-dropdown-button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    min-height: 40px;
+    padding: 10px 12px;
+    border: 1px solid #ded8ce;
+    border-radius: 5px;
+    background: #fffdf9;
+    color: #49372c;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: none;
+}
+
+#rems-grooming-details .rg-dropdown-button:focus-visible,
+#rems-grooming-details .rg-dropdown-button[aria-expanded="true"] {
+    border-color: #b74720;
+    outline: 1px solid #b74720;
+}
+
+#rems-grooming-details .rg-placeholder {
+    color: #89786b;
+}
+
+#rems-grooming-details .rg-dropdown-value {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+#rems-grooming-details .rg-dropdown-arrow {
+    width: 7px;
+    height: 7px;
+    border-right: 1.5px solid #76502e;
+    border-bottom: 1.5px solid #76502e;
+    transform: rotate(45deg);
+    margin: 0 3px 4px;
+    flex-shrink: 0;
+}
+
+#rems-grooming-details .rg-dropdown-button[aria-expanded="true"]
+.rg-dropdown-arrow {
+    transform: rotate(225deg);
+    margin-bottom: 0;
+}
+
+#rems-grooming-details .rg-dropdown-list {
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 0;
+    right: 0;
+    z-index: 50;
+    max-height: 210px;
+    overflow-y: auto;
+    padding: 4px;
+    background: #fffdf9;
+    border: 1px solid #ded8ce;
+    border-radius: 6px;
+    box-shadow: 0 5px 16px rgba(73, 55, 44, .12);
+}
+
+#rems-grooming-details .rg-dropdown-option {
+    display: block;
+    width: 100%;
+    padding: 10px;
+    background: transparent;
+    color: #49372c;
+    border: 0;
+    border-radius: 4px;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+#rems-grooming-details .rg-dropdown-option:hover,
+#rems-grooming-details .rg-dropdown-option:focus-visible,
+#rems-grooming-details .rg-dropdown-option.is-selected {
+    background: #fcf0d9;
+    color: #a74623;
+}
+
+#rems-grooming-details .rg-dropdown-empty {
+    padding: 10px;
+    font-size: 12px;
+    color: #89786b;
+}
+
+
+/* REMS Grooming Time Layout */
+
+#rems-grooming-time-panel {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid #e5ded3;
+    display: grid;
+    gap: 10px;
+}
+
+#rems-grooming-time-panel[hidden] {
+    display: none !important;
+}
+
+#rems-grooming-time-panel h3 {
+    font-size: 14px;
+    font-weight: 600;
+    color: #49372c;
+    margin: 0;
+}
+
+#rems-grooming-time-panel #booking-selected-date {
+    font-size: 12px;
+    color: #79695d;
+    margin: 0;
+    line-height: 1.5;
+}
+
+#rems-grooming-time-panel #booking-slots {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+#rems-grooming-time-panel #booking-slots button {
+    width: 100%;
+    min-height: 38px;
+    font-size: 12px;
+    border-radius: 5px;
+    box-sizing: border-box;
+}
+
+#rems-grooming-time-panel .rems-time-note {
+    font-size: 11px;
+    color: #89786b;
+    line-height: 1.5;
+    margin: 0;
+}
+
+
+/* REMS Grooming Pricing - scoped styles */
+
+#rems-grooming-details .rg-pet-subtotal {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #e5ded3;
+    color: #49372c;
+    font-size: 13px;
+}
+
+#rems-grooming-details .rg-pet-subtotal strong {
+    text-align: right;
+}
+
+#rems-grooming-summary {
+    display: grid;
+    gap: 12px;
+    padding: 15px;
+    background: #fffdf9;
+    border: 1px solid #ded8ce;
+    border-radius: 8px;
+}
+
+#rems-grooming-summary[hidden],
+#rems-grooming-details .rg-pet-subtotal[hidden] {
+    display: none !important;
+}
+
+#rems-grooming-summary h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: #49372c;
+}
+
+#rems-grooming-summary .rg-price-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: #79695d;
+    font-size: 12px;
+}
+
+#rems-grooming-summary .rg-price-row strong {
+    color: #49372c;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+#rems-grooming-summary .rg-down-payment {
+    border-top: 1px solid #e5ded3;
+    padding-top: 12px;
+    color: #a74623;
+    font-weight: 600;
+}
+
+#rems-grooming-summary .rg-down-payment strong {
+    color: #a74623;
+    font-size: 18px;
+}
+
+#rems-grooming-summary .rg-price-note {
+    margin: 0;
+    color: #89786b;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+
+/* REMS Grooming Price Guide */
+
+#rems-grooming-price-guide {
+    display: grid;
+    gap: 12px;
+    margin-top: 8px;
+    padding-top: 16px;
+    border-top: 1px solid #e5ded3;
+}
+
+#rems-grooming-price-guide .rg-guide-heading {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+#rems-grooming-price-guide .rg-guide-icon {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    border-radius: 7px;
+    background: #f5e8d5;
+    color: #a46a36;
+}
+
+#rems-grooming-price-guide h3 {
+    margin: 0 0 5px;
+    color: #49372c;
+    font-size: 14px;
+}
+
+#rems-grooming-price-guide p {
+    margin: 0;
+    color: #79695d;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+#rg-open-price-list {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #d9bba2;
+    border-radius: 5px;
+    background: transparent;
+    color: #a74623;
+    font: inherit;
+    cursor: pointer;
+}
+
+#rg-open-price-list:hover {
+    background: #faf0df;
+}
+
+#rems-grooming-price-guide .rg-guide-note {
+    font-size: 11px;
+}
+
+/* Grooming price list modal */
+
+#rems-grooming-price-dialog {
+    width: min(560px, calc(100% - 32px));
+    max-height: 85vh;
+    box-sizing: border-box;
+    margin: auto;
+    padding: 22px;
+    border: 1px solid #ded8ce;
+    border-radius: 12px;
+    background: #fffdf9;
+    color: #49372c;
+    overflow-y: auto;
+    box-shadow: 0 16px 48px rgba(50, 35, 23, .18);
+}
+
+#rems-grooming-price-dialog::backdrop {
+    background: rgba(42, 31, 22, .45);
+}
+
+#rems-grooming-price-dialog .rg-price-dialog-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+#rems-grooming-price-dialog h2 {
+    font-size: 20px;
+    margin: 0 0 6px;
+}
+
+#rems-grooming-price-dialog p {
+    color: #79695d;
+    font-size: 12px;
+    line-height: 1.6;
+    margin: 0;
+}
+
+#rems-grooming-price-dialog .rg-price-close {
+    background: transparent;
+    border: 0;
+    color: #79695d;
+    font-size: 25px;
+    cursor: pointer;
+    padding: 0 5px;
+}
+
+#rems-grooming-price-dialog .rg-price-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 4px;
+    background: #f3eee5;
+    border-radius: 7px;
+    margin-bottom: 16px;
+}
+
+#rems-grooming-price-dialog .rg-price-tabs button {
+    padding: 10px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: transparent;
+    color: #79695d;
+    font: inherit;
+    cursor: pointer;
+}
+
+#rems-grooming-price-dialog
+.rg-price-tabs button[aria-pressed="true"] {
+    background: #fffdf9;
+    border-color: #ded8ce;
+    color: #a74623;
+    font-weight: 600;
+}
+
+#rg-price-list-content {
+    display: grid;
+    gap: 14px;
+}
+
+#rems-grooming-price-dialog .rg-guide-rate-group {
+    border: 1px solid #ded8ce;
+    border-radius: 7px;
+    overflow: hidden;
+}
+
+#rems-grooming-price-dialog .rg-guide-rate-group h3 {
+    margin: 0;
+    padding: 12px;
+    background: #faf0df;
+    color: #49372c;
+    font-size: 13px;
+}
+
+#rems-grooming-price-dialog .rg-guide-rate-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    font-size: 12px;
+    border-top: 1px solid #eee8df;
+}
+
+#rems-grooming-price-dialog .rg-guide-rate-row strong {
+    text-align: right;
+    color: #49372c;
+}
+
+#rems-grooming-price-dialog .rg-price-disclaimer {
+    margin-top: 15px;
+    font-size: 11px;
+}
+
+#rems-grooming-price-dialog .rg-price-dialog-footer {
+    margin-top: 18px;
+}
+
+#rems-grooming-price-dialog .rg-price-done {
+    width: 100%;
+    padding: 11px;
+    border: 0;
+    border-radius: 6px;
+    background: #b74720;
+    color: white;
+    font: inherit;
+    cursor: pointer;
+}
+
+/* Applicable price explanation per pet */
+
+#rems-grooming-details .rg-applicable-rate {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 5px 10px;
+    padding: 9px 10px;
+    background: #faf0df;
+    border-radius: 5px;
+    color: #76502e;
+    font-size: 11px;
+}
+
+#rems-grooming-details .rg-applicable-rate strong {
+    color: #a74623;
+    font-size: 13px;
+}
+
+#rems-grooming-details .rg-applicable-rate small {
+    flex-basis: 100%;
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+#rems-grooming-details .rg-applicable-rate[hidden] {
+    display: none !important;
+}
+
+
+/* REMS_GROOMING_REVIEW_V1 */
+
+#rems-grooming-review {
+    width: min(620px, calc(100% - 32px));
+    max-height: 88vh;
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 24px;
+    border: 1px solid #ded6c8;
+    border-radius: 14px;
+    background: #faf7f0;
+    color: #39271c;
+    box-shadow: 0 20px 60px #39271c26;
+}
+
+#rems-grooming-review::backdrop {
+    background: rgba(38, 29, 22, .48);
+}
+
+#rems-grooming-review h2,
+#rems-grooming-review h3,
+#rems-grooming-review p {
+    margin: 0;
+}
+
+#rems-grooming-review h2 {
+    font-size: 22px;
+}
+
+#rems-grooming-review h3 {
+    font-size: 14px;
+    margin-bottom: 12px;
+}
+
+#rems-grooming-review p,
+#rems-grooming-review small {
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+#rems-grooming-review small {
+    display: block;
+    color: #796c60;
+    overflow-wrap: anywhere;
+}
+
+#rems-grooming-review .rg-review-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 18px;
+}
+
+#rems-grooming-review .rg-review-close {
+    background: transparent;
+    border: 0;
+    color: #806b59;
+    font-size: 26px;
+    cursor: pointer;
+}
+
+#rems-grooming-review .rg-review-schedule {
+    background: #f2e8d3;
+    padding: 14px;
+    border-radius: 7px;
+    margin-bottom: 14px;
+}
+
+#rems-grooming-review .rg-review-pet,
+#rems-grooming-review .rg-review-payment,
+#rems-grooming-review .rg-review-agreement {
+    padding: 15px;
+    background: #fffdf9;
+    border: 1px solid #ded6c8;
+    border-radius: 8px;
+    margin-bottom: 12px;
+}
+
+#rems-grooming-review .rg-review-pet-heading,
+#rems-grooming-review .rg-review-payment > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+#rems-grooming-review .rg-review-pet p {
+    margin-top: 8px;
+}
+
+#rems-grooming-review .rg-review-payment > div {
+    padding: 6px 0;
+    font-size: 13px;
+}
+
+#rems-grooming-review .rg-review-payment > div:last-child {
+    border-top: 1px solid #ded6c8;
+    margin-top: 6px;
+    padding-top: 12px;
+    color: #a54826;
+}
+
+#rems-grooming-review .rg-review-agreement ul {
+    padding-left: 18px;
+    font-size: 12px;
+    line-height: 1.8;
+}
+
+#rems-grooming-review .rg-review-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    border-top: 1px solid #ded6c8;
+    padding-top: 12px;
+    font-size: 12px;
+}
+
+#rems-grooming-review input[type="checkbox"] {
+    accent-color: #b74720;
+    flex-shrink: 0;
+}
+
+#rems-grooming-review .rg-review-notice {
+    color: #806044;
+    background: #f4ead8;
+    padding: 10px;
+    border-radius: 5px;
+    margin-bottom: 14px;
+}
+
+#rems-grooming-review .rg-review-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+#rems-grooming-review .rg-review-actions button {
+    min-height: 42px;
+    padding: 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+#rems-grooming-review .rg-review-edit {
+    background: transparent;
+    color: #98512e;
+    border: 1px solid #cbbba6;
+}
+
+#rems-grooming-review .rg-review-next {
+    background: #b74720;
+    color: white;
+    border: 0;
+}
+
+#rems-grooming-review .rg-review-next:disabled {
+    background: #d9a997;
+    cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
+    #rems-grooming-review {
+        padding: 16px;
+    }
+
+    #rems-grooming-review .rg-review-actions {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+/* REMS_REVIEW_ALIGNMENT_FIX */
+
+#rems-grooming-review {
+    width: min(620px, calc(100vw - 32px));
+    max-width: calc(100vw - 32px);
+    max-height: 88vh;
+    margin: auto;
+    box-sizing: border-box;
+    overflow-x: hidden !important;
+    overflow-y: auto;
+}
+
+#rems-grooming-review *,
+#rems-grooming-review *::before,
+#rems-grooming-review *::after {
+    box-sizing: border-box;
+}
+
+#rems-grooming-review .rg-review-agreement {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
+#rems-grooming-review .rg-review-check {
+    display: grid !important;
+    grid-template-columns: 16px minmax(0, 1fr) !important;
+    align-items: start !important;
+    justify-content: start !important;
+    gap: 10px !important;
+
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+
+    height: auto !important;
+    min-height: 0 !important;
+
+    margin: 12px 0 0 !important;
+    padding: 12px 0 0 !important;
+
+    border: 0 !important;
+    border-top: 1px solid #ded6c8 !important;
+    border-radius: 0 !important;
+
+    background: transparent !important;
+    text-align: left !important;
+    cursor: pointer;
+}
+
+#rems-grooming-review .rg-review-check input[type="checkbox"] {
+    appearance: auto !important;
+    -webkit-appearance: checkbox !important;
+
+    width: 15px !important;
+    height: 15px !important;
+
+    min-width: 15px !important;
+    max-width: 15px !important;
+    min-height: 15px !important;
+
+    margin: 3px 0 0 !important;
+    padding: 0 !important;
+
+    position: static !important;
+    transform: none !important;
+
+    justify-self: start !important;
+    align-self: start !important;
+
+    accent-color: #b74720;
+    cursor: pointer;
+}
+
+#rems-grooming-review .rg-review-check span {
+    display: block !important;
+    position: static !important;
+
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+
+    margin: 0 !important;
+    padding: 0 !important;
+
+    font-size: 12px !important;
+    line-height: 1.6 !important;
+    text-align: left !important;
+
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    transform: none !important;
+}
+
+#rems-grooming-review .rg-review-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 100%;
+}
+
+#rems-grooming-review .rg-review-actions button {
+    width: 100%;
+    min-width: 0;
+    white-space: normal;
+}
+
+@media (max-width: 480px) {
+    #rems-grooming-review {
+        width: calc(100vw - 24px);
+        max-width: calc(100vw - 24px);
+        padding: 16px;
+    }
+
+    #rems-grooming-review .rg-review-actions {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+/* REMS_GROOMING_PAYMENT_V1 */
+
+#rems-grooming-payment {
+    width: min(540px, calc(100vw - 32px));
+    max-height: 88vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    margin: auto;
+    padding: 24px;
+    border: 1px solid #ded6c8;
+    border-radius: 16px;
+    background: #faf7f0;
+    color: #49372c;
+    box-sizing: border-box;
+}
+
+#rems-grooming-payment * {
+    box-sizing: border-box;
+}
+
+#rems-grooming-payment::backdrop {
+    background: rgba(35, 25, 18, .48);
+}
+
+#rems-grooming-payment [hidden] {
+    display: none !important;
+}
+
+#rems-grooming-payment .rgp-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+#rems-grooming-payment h2 {
+    margin: 0;
+    font-size: 21px;
+}
+
+#rems-grooming-payment h3 {
+    margin: 16px 0 10px;
+    font-size: 14px;
+}
+
+#rems-grooming-payment p {
+    margin: 5px 0;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+#rems-grooming-payment .rgp-close {
+    border: 0;
+    background: transparent;
+    font-size: 25px;
+    color: #79695d;
+    cursor: pointer;
+}
+
+#rems-grooming-payment .rgp-summary,
+#rems-grooming-payment .rgp-instructions {
+    padding: 15px;
+    border: 1px solid #ded6c8;
+    border-radius: 12px;
+    background: #fffdf9;
+}
+
+#rems-grooming-payment .rgp-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12px;
+}
+
+#rems-grooming-payment .rgp-required {
+    display: grid;
+    gap: 6px;
+    margin: 12px 0;
+    padding: 12px 0;
+    border-top: 1px solid #e6ded2;
+    border-bottom: 1px solid #e6ded2;
+    font-size: 12px;
+}
+
+#rems-grooming-payment [data-pay-down] {
+    font-size: 27px;
+    color: #b74720;
+}
+
+#rems-grooming-payment .rgp-methods {
+    display: grid;
+    gap: 8px;
+}
+
+#rems-grooming-payment .rgp-methods button {
+    display: grid;
+    gap: 5px;
+    width: 100%;
+    padding: 13px 16px;
+    text-align: left;
+    border: 1px solid #ded6c8;
+    border-radius: 10px;
+    background: #fffdf9;
+    color: #49372c;
+    cursor: pointer;
+}
+
+#rems-grooming-payment .rgp-methods button.selected {
+    background: #fcf0d9;
+    border-color: #c99a51;
+    box-shadow: inset 3px 0 #b74720;
+}
+
+#rems-grooming-payment small {
+    font-size: 11px;
+    color: #806e60;
+}
+
+#rems-grooming-payment .rgp-instructions {
+    margin-top: 12px;
+}
+
+#rems-grooming-payment .rgp-instructions h3 {
+    margin-top: 0;
+}
+
+#rems-grooming-payment .rgp-online {
+    display: grid;
+    gap: 9px;
+    margin-top: 12px;
+}
+
+#rems-grooming-payment .rgp-qr-placeholder {
+    padding: 24px 12px;
+    text-align: center;
+    line-height: 1.8;
+    background: #f3eee5;
+    border-radius: 8px;
+    font-size: 12px;
+}
+
+#rems-grooming-payment label {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+#rems-grooming-payment input {
+    width: 100%;
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid #ded6c8;
+    border-radius: 8px;
+    font-size: 12px;
+}
+
+#rems-grooming-payment .rgp-warning {
+    padding: 12px;
+    margin: 12px 0;
+    background: #f4ead8;
+    border-radius: 8px;
+    color: #806044;
+}
+
+#rems-grooming-payment .rgp-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+#rems-grooming-payment .rgp-actions button {
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid #cbbba6;
+    border-radius: 9px;
+    background: transparent;
+    color: #a74623;
+    font-weight: 600;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+#rems-grooming-payment .rgp-submit:disabled {
+    background: #d9a997;
+    border-color: #d9a997;
+    color: white;
+    cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
+    #rems-grooming-payment {
+        padding: 16px;
+        width: calc(100vw - 24px);
+    }
+
+    #rems-grooming-payment .rgp-actions {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+/* REMS_CONSECUTIVE_UI_V1 */
+
+#rems-grooming-time-panel
+#booking-slots button.rg-consecutive-slot {
+    background: #f9e9c8 !important;
+    border-color: #c99a51 !important;
+    color: #80502e !important;
+    opacity: 1;
+}
+
+#rems-assigned-schedule {
+    margin: 12px 0;
+    padding: 12px;
+    border: 1px solid #ded6c8;
+    border-radius: 8px;
+    background: #fffdf9;
+    color: #49372c;
+}
+
+#rems-assigned-schedule[hidden] {
+    display: none !important;
+}
+
+#rems-assigned-schedule h4 {
+    margin: 0 0 8px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+#rems-assigned-schedule .rg-schedule-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 0;
+    border-bottom: 1px solid #eee6da;
+    font-size: 11px;
+}
+
+#rems-assigned-schedule .rg-schedule-row div {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+}
+
+#rems-assigned-schedule small {
+    color: #806e60;
+    font-size: 10px;
+}
+
+#rems-assigned-schedule p {
+    margin: 8px 0 0;
+    color: #806e60;
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+#rems-grooming-details .rg-assigned-time,
+#rems-grooming-review .rg-review-assigned-time {
+    display: block;
+    margin: 6px 0;
+    color: #98652f;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+
+/* REMS_GROOMING_ACCORDION_V1 */
+
+#rems-grooming-details .rg-accordion-progress {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 10px 0;
+    color: #806e60;
+    font-size: 11px;
+}
+
+#rems-grooming-details .rg-accordion-progress strong {
+    color: #49372c;
+    font-weight: 600;
+}
+
+#rems-grooming-pets {
+    max-height: 460px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #cbbba6 transparent;
+    padding-right: 5px;
+}
+
+#rems-grooming-pets::-webkit-scrollbar {
+    width: 5px;
+}
+
+#rems-grooming-pets::-webkit-scrollbar-thumb {
+    background: #cbbba6;
+    border-radius: 10px;
+}
+
+#rems-grooming-pets .rg-card {
+    min-width: 0;
+    margin-bottom: 9px;
+}
+
+#rems-grooming-pets .rg-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+#rems-grooming-pets .rg-heading .rg-title {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+#rems-grooming-pets .rg-accordion-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    gap: 7px;
+    padding: 5px;
+    border: 0;
+    background: transparent;
+    color: #806e60;
+    cursor: pointer;
+}
+
+#rems-grooming-pets .rg-accordion-indicator {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 17px;
+    height: 17px;
+    border: 1px solid #c4a36e;
+    border-radius: 50%;
+    background: #faf0dc;
+    color: #98733d;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+#rems-grooming-pets .rg-accordion-complete {
+    border-color: #8ba48a;
+    background: #eaf2e7;
+    color: #52734f;
+}
+
+#rems-grooming-pets .rg-accordion-expanded
+.rg-accordion-toggle svg {
+    transform: rotate(180deg);
+}
+
+#rems-grooming-pets .rg-accordion-summary {
+    display: none;
+}
+
+#rems-grooming-pets .rg-accordion-collapsed
+> :not(.rg-heading):not(.rg-accordion-summary) {
+    display: none !important;
+}
+
+#rems-grooming-pets .rg-accordion-collapsed
+> .rg-accordion-summary {
+    display: grid;
+    gap: 5px;
+    padding-top: 7px;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+#rems-grooming-pets .rg-accordion-meta {
+    color: #806e60;
+    font-size: 10px;
+}
+
+#rems-grooming-pets .rg-accordion-service {
+    color: #49372c;
+}
+
+#rems-grooming-pets .rg-accordion-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 7px;
+    border-top: 1px solid #eee6da;
+}
+
+#rems-grooming-pets .rg-accordion-time {
+    color: #98652f;
+    font-size: 10px;
+}
+
+#rems-grooming-pets .rg-accordion-price {
+    color: #49372c;
+    font-size: 12px;
+}
+
+#rems-grooming-pets .rg-accordion-expanded {
+    border-color: #c9a16c;
+}
+
+@media (max-width: 767px) {
+    #rems-grooming-pets {
+        max-height: none;
+        overflow: visible;
+        padding-right: 0;
+    }
+}
+
+
+/* REMS_ACTIVITY_MODERN_V1 */
+#portal-history .ra-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 18px}
+#portal-history .ra-tile{background:#fffdf9;border:1px solid #e6ded1;border-radius:14px;padding:16px;display:grid;gap:8px;min-width:0}
+#portal-history .ra-tile span{font-size:.85rem;color:#79695b} #portal-history .ra-tile strong{font-size:1.7rem;color:#51392a}
+#portal-history .portal-booking-grid{grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start;gap:18px}
+#portal-history .portal-booking-grid>article:has(#portal-appointments){grid-column:1;grid-row:1} #portal-history .portal-booking-grid>article:has(#portal-orders){grid-column:2;grid-row:1}
+#portal-history .portal-card{border-radius:16px;padding:20px;min-width:0;background:#fffdf9}
+#portal-history .portal-activity-layout{gap:24px} #portal-history .portal-activity-detail{max-height:360px;overflow-y:auto;scrollbar-gutter:stable;padding-right:8px}
+#portal-history #portal-appointments{max-height:560px;overflow-y:auto;scrollbar-gutter:stable;padding:4px 8px 4px 0;display:flex;flex-direction:column;gap:12px}
+#portal-history #portal-orders{max-height:360px;overflow:auto}
+#portal-history .ra-filters{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+#portal-history .ra-filter{border:1px solid #e5d9c8;border-radius:20px;padding:8px 12px;background:#fffdf9;color:#604b3a;font-size:.82rem;cursor:pointer}
+#portal-history .ra-filter[aria-pressed=true]{background:#a84425;color:white;border-color:#a84425}
+#portal-history .ra-modern-card{border:1px solid #e6ded1;border-radius:12px;padding:15px;margin:0 0 10px;background:white;overflow-wrap:anywhere}
+#portal-history .ra-modern-card p{font-size:.88rem;line-height:1.55;margin:5px 0;color:#67584b}
+#portal-history .ra-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#portal-history .ra-status{background:#eee9e1;color:#65594c;border-radius:20px;padding:5px 9px;font-size:.75rem}
+#portal-history [data-kind="Pending Payment"] .ra-status{background:#faedcf;color:#815317}
+#portal-history .ra-modern-card details{background:#faf6ef;padding:10px;border-radius:8px;margin-top:10px} #portal-history .ra-modern-card summary{cursor:pointer;font-weight:600;color:#854329}
+#portal-history .ra-empty,#portal-history #portal-orders>.portal-help{padding:20px;text-align:center;background:#faf6ef;border-radius:10px;color:#79695b}
+#portal-history [hidden]{display:none!important}
+@media(max-width:760px){#portal-history .ra-summary{grid-template-columns:repeat(2,minmax(0,1fr))}#portal-history .portal-booking-grid{grid-template-columns:minmax(0,1fr)}#portal-history .portal-booking-grid>article:has(#portal-orders){grid-column:1;grid-row:2}#portal-history .portal-card{padding:14px}#portal-history #portal-appointments{max-height:480px}}
+
+
+/* REMS_ACTIVITY_MODERN_V2 */
+#portal-history .ra-filters{display:grid;gap:10px;margin:14px 0}
+#portal-history .ra-filter-line{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+#portal-history .ra-filter-label{font-size:.78rem;font-weight:600;color:#79695b;min-width:48px}
+#portal-history .ra-filter-count{font-size:.8rem;color:#79695b;margin:0}
+#portal-history .ra-modern-card{flex-shrink:0;margin:0;border-left:3px solid #b48a4c}
+#portal-history .ra-modern-card[data-service="Pet Hotel"]{border-left-color:#63805b}
+#portal-history .ra-modern-card[data-kind="History"]{border-left-color:#b7afa4}
+#portal-history .ra-modern-card[data-kind="Upcoming"] .ra-status{background:#e8efe2;color:#46613c}
+
+/* Customer reservation action dialogs */
+.rems-action-dialog { width:min(440px,calc(100% - 32px)); max-height:85vh; overflow:auto; border:1px solid #ded6c8; border-radius:16px; padding:24px; background:#fffdf9; color:#49372c; }
+.rems-action-dialog::backdrop { background:rgba(48,35,24,.45); }
+.rems-action-dialog form { display:grid; gap:12px; }
+.rems-action-dialog input,.rems-action-dialog select,.rems-action-dialog textarea,.rems-action-dialog button { font:inherit; padding:10px; border:1px solid #ded6c8; border-radius:8px; background:#fffdf9; color:inherit; min-width:0; }
+.rems-action-dialog .rems-action-primary { background:#a84425; color:white; }
+.rems-action-dialog p { margin:0; line-height:1.5; }
+
+.rems-hotel-preview{display:grid;gap:12px;padding:16px;margin-top:12px;border:1px solid #e4d9c8;border-radius:14px;background:#fffdf8}.rems-hotel-preview[hidden]{display:none}.rhp-extra{display:grid;gap:8px}.rhp-pet{display:flex;gap:8px;align-items:center}.rhp-pet select{flex:1;min-width:0}.rhp-summary{background:#f5eee1;border-radius:10px;padding:12px}.rhp-summary p{margin:6px 0}.rems-hotel-preview button{white-space:normal}
+
+
+#portal-booking :is(.rh2,.rh2-primary) .rg-dropdown {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+}
+
+#portal-booking :is(.rh2,.rh2-primary) .rg-dropdown-button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    min-height: 40px;
+    padding: 10px 12px;
+    border: 1px solid #ded8ce;
+    border-radius: 5px;
+    background: #fffdf9;
+    color: #49372c;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: none;
+}
+
+#portal-booking :is(.rh2,.rh2-primary) .rg-dropdown-button:focus-visible,
+#portal-booking :is(.rh2,.rh2-primary) .rg-dropdown-button[aria-expanded="true"] {
+    border-color: #b74720;
+    outline: 1px solid #b74720;
+}
+
+#portal-booking :is(.rh2,.rh2-primary) .rg-placeholder {
+    color: #89786b;
+}
+
+#portal-booking :is(.rh2,.rh2-primary) .rg-dropdown-value {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+#portal-booking :is(.rh2,.rh2-primary) .rg-dropdown-arrow {
+    width: 7px;
+    height: 7px;
+    border-right: 1.5px solid #76502e;
+    border-bottom: 1.5px solid #76502e;
+    transform: rotate(45deg);
+    margin: 0 3px 4px;
+    flex-shrink: 0;
+}
+
+#portal-booking :is(.rh2,.rh2-primary) .rg-dropdown-button[aria-expanded="true"]
+.rg-dropdown-arrow {
+    transform: rotate(225deg);
+    margin-bottom: 0;
+}
+
+#portal-booking :is(.rh2,.rh2-primary) .rg-dropdown-list {
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 0;
+    right: 0;
+    z-index: 50;
+    max-height: 210px;
+    overflow-y: auto;
+    padding: 4px;
+    background: #fffdf9;
+    border: 1px solid #ded8ce;
+    border-radius: 6px;
+    box-shadow: 0 5px 16px rgba(73, 55, 44, .12);
+}
+
+#portal-booking :is(.rh2,.rh2-primary) .rg-dropdown-option {
+    display: block;
+    width: 100%;
+    padding: 10px;
+    background: transparent;
+    color: #49372c;
+    border: 0;
+    border-radius: 4px;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+#portal-booking :is(.rh2,.rh2-primary) .rg-dropdown-option:hover,
+#portal-booking :is(.rh2,.rh2-primary) .rg-dropdown-option:focus-visible,
+#portal-booking :is(.rh2,.rh2-primary) .rg-dropdown-option.is-selected {
+    background: #fcf0d9;
+    color: #a74623;
+}
+
+#portal-booking :is(.rh2,.rh2-primary) .rg-dropdown-empty {
+    padding: 10px;
+    font-size: 12px;
+    color: #89786b;
+}
+
+
+/* REMS Grooming Time Layout */
+
+
+#portal-booking .rh2-primary{display:block;background:transparent;padding:0;border:0}#portal-booking .rh2-primary>span{display:block;margin-bottom:6px}#portal-booking .rh2-dropdown{width:100%;min-width:0}#portal-booking .rh2-dropdown .rg-native-select{position:absolute!important;opacity:0!important;width:1px!important;height:1px!important;pointer-events:none!important}#portal-booking .rh2-dropdown button[hidden],#portal-booking .rh2-dropdown-list[hidden],#portal-booking .rh2-schedule[hidden]{display:none!important}#portal-booking .rh2-schedule{display:grid;gap:10px;border-top:1px solid #e4d9c8;padding-top:16px;margin-top:16px}#portal-booking .rh2-schedule h3,#portal-booking .rh2 h3{margin:0;font-size:1rem}#portal-booking .rh2-schedule #booking-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#portal-booking .rh2-schedule #booking-slots button{padding:10px;border-radius:8px}#portal-booking .rh2-schedule p{margin:0}#portal-booking .rh2{gap:14px;padding:16px}#portal-booking .rh2-line{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:5px 0;font-size:.88rem}#portal-booking .rh2-line strong{text-align:right}#portal-booking .rh2 .rhp-summary{background:#f8f4eb;padding:14px;display:grid;gap:4px}#portal-booking .rh2 hr{border:0;border-top:1px solid #ded6c8;width:100%}#portal-booking .rh2-review{background:#a84425;color:white;border:0;padding:13px;border-radius:9px;font-weight:600}#portal-booking .rh2-review:disabled{opacity:.5}#portal-booking .rh2-add{border:1px dashed #c9b79f;color:#a84425;padding:12px;border-radius:9px}#portal-booking .rh2-pet{border:1px solid #ded6c8;border-radius:10px;padding:12px}#portal-booking .rh2-pet summary{cursor:pointer;font-weight:600}#portal-booking .rh2-pet-body{display:grid;gap:10px;padding-top:12px}#portal-booking #portal-hotel-fields:has(.rh2) #portal-hotel-setup-notice{display:none}
+.rh2-dropdown .rg-native-select {
+    display: none !important;
+}
+
+#portal-booking .rh2-dropdown {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+}
+
+#portal-booking .rh2-dropdown .rg-dropdown-button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    min-height: 40px;
+    padding: 10px 12px;
+    border: 1px solid #ded8ce;
+    border-radius: 5px;
+    background: #fffdf9;
+    color: #49372c;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: none;
+}
+
+#portal-booking .rh2-dropdown .rg-dropdown-button:focus-visible,
+#portal-booking .rh2-dropdown .rg-dropdown-button[aria-expanded="true"] {
+    border-color: #b74720;
+    outline: 1px solid #b74720;
+}
+
+#rems-grooming-details .rg-placeholder {
+    color: #89786b;
+}
+
+#portal-booking .rh2-dropdown .rg-dropdown-value {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+#portal-booking .rh2-dropdown .rg-dropdown-arrow {
+    width: 7px;
+    height: 7px;
+    border-right: 1.5px solid #76502e;
+    border-bottom: 1.5px solid #76502e;
+    transform: rotate(45deg);
+    margin: 0 3px 4px;
+    flex-shrink: 0;
+}
+
+#portal-booking .rh2-dropdown .rg-dropdown-button[aria-expanded="true"]
+.rg-dropdown-arrow {
+    transform: rotate(225deg);
+    margin-bottom: 0;
+}
+
+#portal-booking .rh2-dropdown .rg-dropdown-list {
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 0;
+    right: 0;
+    z-index: 50;
+    max-height: 210px;
+    overflow-y: auto;
+    padding: 4px;
+    background: #fffdf9;
+    border: 1px solid #ded8ce;
+    border-radius: 6px;
+    box-shadow: 0 5px 16px rgba(73, 55, 44, .12);
+}
+
+#portal-booking .rh2-dropdown .rg-dropdown-option {
+    display: block;
+    width: 100%;
+    padding: 10px;
+    background: transparent;
+    color: #49372c;
+    border: 0;
+    border-radius: 4px;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+#portal-booking .rh2-dropdown .rg-dropdown-option:hover,
+#portal-booking .rh2-dropdown .rg-dropdown-option:focus-visible,
+#portal-booking .rh2-dropdown .rg-dropdown-option.is-selected {
+    background: #fcf0d9;
+    color: #a74623;
+}
+
+#portal-booking .rh2-dropdown .rg-dropdown-empty {
+    padding: 10px;
+    font-size: 12px;
+    color: #89786b;
+}
+
+
+
+/* REMS_HOTEL_UI_FIX_V3 */
+#portal-booking label.rh2-primary, #portal-booking .rh3-hide-reminder, #portal-booking .rh2-dropdown[hidden], #portal-booking .rh2-dropdown [hidden], #portal-booking .rh2-schedule[hidden], #portal-booking .rh2[hidden] {display:none!important;}
+#portal-booking .rh2-dropdown {position:relative;width:100%;min-width:0;margin-bottom:12px;}
+#portal-booking .rh2-dropdown .rg-dropdown-button {background:#fff9ed;border-radius:8px;}
+#portal-booking .rh2-schedule {display:grid;gap:10px;margin-top:18px;padding-top:16px;border-top:1px solid #e5ded3;}
+#portal-booking .rh2-schedule #booking-slots {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+#portal-booking .rh2-schedule #booking-slots button {min-height:38px;width:100%;}
+#portal-booking .rh2-schedule h3 {margin:0;font-size:14px;}
+#portal-booking .rh2 .rh2-line {display:flex;justify-content:space-between;gap:12px;padding:5px 0;}
+#portal-booking .rh2 .rh2-review {background:#a84425;color:white;border:0;border-radius:8px;min-height:42px;width:100%;}
+#portal-booking .rh2 .rh2-review:disabled {opacity:.5;cursor:not-allowed;}
+
+
+
+/* REMS_HOTEL_SUMMARY_UI_V1 */
+
+/* Scrollable additional pet cards */
+.rems-hotel-preview .rhp-extra {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-height: 340px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #b9aa96 transparent;
+    padding-right: 5px;
+}
+
+.rems-hotel-preview .rhp-extra:empty {
+    display: none;
+}
+
+.rems-hotel-preview .rh2-pet {
+    flex-shrink: 0;
+    border: 1px solid #e2d9cc;
+    border-radius: 10px;
+    background: #fffdf9;
+    padding: 12px;
+}
+
+.rems-hotel-preview .rh2-pet summary {
+    cursor: pointer;
+    font-weight: 600;
+    padding: 4px 0;
+}
+
+.rems-hotel-preview .rh2-pet-body {
+    display: grid;
+    gap: 10px;
+    padding-top: 12px;
+}
+
+/* Keep add button outside scrollable list */
+.rems-hotel-preview .rh2-add {
+    width: 100%;
+    min-height: 40px;
+    margin: 12px 0;
+    border: 1px dashed #c7b69f;
+    border-radius: 8px;
+    background: transparent;
+    color: #a35b32;
+    font-weight: 600;
+}
+
+/* Stay summary and review modal */
+.rems-hotel-preview .rhp-summary,
+.rems-action-dialog .rhp-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 18px;
+    background: #f6f1e7;
+    border: 1px solid #e7ded0;
+    border-radius: 12px;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.rems-hotel-preview .rhp-summary h3,
+.rems-action-dialog .rhp-summary h3 {
+    margin: 0 0 8px;
+    font-size: 16px;
+    color: #49372c;
+}
+
+/* Separate labels and values */
+.rems-hotel-preview .rh2-line,
+.rems-action-dialog .rh2-line {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    column-gap: 16px;
+    padding: 4px 0;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.rems-hotel-preview .rh2-line span,
+.rems-action-dialog .rh2-line span {
+    color: #79695b;
+    overflow-wrap: anywhere;
+}
+
+.rems-hotel-preview .rh2-line strong,
+.rems-action-dialog .rh2-line strong {
+    text-align: right;
+    font-weight: 600;
+    color: #49372c;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+
+.rems-hotel-preview .rhp-summary hr,
+.rems-action-dialog .rhp-summary hr {
+    width: 100%;
+    border: 0;
+    border-top: 1px solid #ded3c2;
+    margin: 5px 0;
+}
+
+.rems-hotel-preview .rhp-summary .portal-help,
+.rems-action-dialog .rhp-summary .portal-help {
+    font-size: 12px;
+    line-height: 1.6;
+    margin: 6px 0 0;
+}
+
+/* Highlight estimated total */
+.rems-hotel-preview .rhp-summary hr + .rh2-line,
+.rems-action-dialog .rhp-summary hr + .rh2-line {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.rems-hotel-preview .rhp-summary hr + .rh2-line strong,
+.rems-action-dialog .rhp-summary hr + .rh2-line strong {
+    color: #a84425;
+}
+
+/* Review modal: hotel only */
+.rems-action-dialog:has(.rhp-summary) {
+    width: min(500px, calc(100vw - 32px));
+    max-height: 85vh;
+    overflow-y: auto;
+    border-radius: 16px;
+    padding: 24px;
+    box-sizing: border-box;
+    scrollbar-width: thin;
+}
+
+.rems-action-dialog:has(.rhp-summary) form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.rems-action-dialog:has(.rhp-summary) form > button {
+    min-height: 42px;
+    border: 0;
+    border-radius: 8px;
+    background: #a84425;
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+@media (max-width: 600px) {
+    .rems-hotel-preview .rhp-extra {
+        max-height: 280px;
+    }
+
+    .rems-action-dialog:has(.rhp-summary) {
+        padding: 16px;
+    }
+
+    .rems-hotel-preview .rh2-line,
+    .rems-action-dialog .rh2-line {
+        font-size: 12px;
+        column-gap: 12px;
+    }
+}
+
+
+/* REMS_HOTEL_UNIFIED_V4 */
+#portal-booking .rh4-hide {display:none!important;}
+.rems-hotel-preview .rhp-extra {max-height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;}
+.rems-hotel-preview .rh2-pet {flex-shrink:0;}
+.rems-hotel-preview .rh2-pet-body {display:grid;gap:10px;}
+.rhp-summary .rh4-dates {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.rhp-summary .rh4-date {display:grid;gap:5px;background:#fffdf9;border:1px solid #e2d9cc;border-radius:8px;padding:12px;}
+.rhp-summary .rh4-date span,.rhp-summary .rh4-date small,.rhp-summary .rh4-rate {font-size:12px;color:#79695b;}
+.rhp-summary .rh4-rate {display:block;margin-top:4px;}
+.rhp-summary .rh4-duration {text-align:center;margin:0;padding:8px;border-bottom:1px solid #e2d9cc;}
+.rhp-summary h4 {margin:6px 0;}
+@media(max-width:600px){.rems-hotel-preview .rhp-extra{max-height:280px;}}
+
+
+/* REMS_HOTEL_PROFILE_V5 */
+#portal-booking .rh4-hide {display:none!important;}
+.rems-hotel-preview .rhp-extra {max-height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;}
+.rems-hotel-preview .rh2-pet {flex-shrink:0;}
+.rems-hotel-preview .rh2-pet-body {display:grid;gap:10px;}
+.rhp-summary .rh4-dates {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.rhp-summary .rh4-date {display:grid;gap:5px;background:#fffdf9;border:1px solid #e2d9cc;border-radius:8px;padding:12px;}
+.rhp-summary .rh4-date span,.rhp-summary .rh4-date small,.rhp-summary .rh4-rate {font-size:12px;color:#79695b;}
+.rhp-summary .rh4-rate {display:block;margin-top:4px;}
+.rhp-summary .rh4-duration {text-align:center;margin:0;padding:8px;border-bottom:1px solid #e2d9cc;}
+.rhp-summary h4 {margin:6px 0;}
+.rems-hotel-preview .rh5-unused,.rems-hotel-preview .rh4-first .portal-help,.rems-hotel-preview .rg-dropdown-arrow {display:none!important;}
+.rems-hotel-preview .rg-dropdown-button {height:auto;min-height:68px;white-space:normal;}
+.rems-hotel-preview .rg-dropdown-value {display:flex;align-items:center;gap:10px;width:100%;text-align:left;}
+.rh5-avatar {width:44px;height:44px;flex:0 0 44px;border-radius:50%;background:#ecdfc8;display:grid;place-items:center;overflow:hidden;}
+.rh5-avatar img {width:100%;height:100%;object-fit:cover;}
+.rh5-info {display:grid;gap:3px;flex:1;min-width:0;}
+.rh5-info small {font-size:11px;color:#79695b;}
+.rh5-change {font-size:11px;color:#a84425;text-decoration:underline;}
+.rems-hotel-preview .rg-dropdown-list {max-height:150px;overflow-y:auto;position:static;}
+.rh5-charges {max-height:130px;overflow-y:auto;scrollbar-width:thin;}
+.rh2-schedule .hotel-range-summary {margin-top:12px;}
+.rems-hotel-preview .rhp-extra {max-height:250px;}
+@media(max-width:600px){.rems-hotel-preview .rhp-extra{max-height:280px;}}
+
+
+/* REMS_HOTEL_SUMMARY_SCROLL_V2 */
+
+/* Remove nested accommodation charges scrollbar */
+.rems-hotel-preview .rhp-summary .rh5-charges,
+.rems-action-dialog .rhp-summary .rh5-charges {
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    flex-shrink: 0;
+}
+
+/* Make the entire stay summary scrollable */
+.rems-hotel-preview .rhp-summary {
+    max-height: 420px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: #b9aa96 transparent;
+    overscroll-behavior: contain;
+    box-sizing: border-box;
+}
+
+/* Prevent summary content from shrinking */
+.rems-hotel-preview .rhp-summary > * {
+    flex-shrink: 0;
+}
+
+/* Mobile layout */
+@media (max-width: 600px) {
+    .rems-hotel-preview .rhp-summary {
+        max-height: 360px;
+    }
+}
+
+/* REMS_HOTEL_COMPACT_V6 */
+.rems-hotel-preview.rh2 {gap:10px!important;padding:12px!important;}
+.rems-hotel-preview .rh6-title {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.rems-hotel-preview .rh6-title h3,.rems-hotel-preview .rh6-description {margin:0!important;}
+.rems-hotel-preview .rh6-count {font-size:12px;color:#79695b;white-space:nowrap;}
+.rems-hotel-preview .rhp-extra {max-height:300px;gap:8px;padding:2px 5px 2px 0;}
+.rems-hotel-preview .rh2-pet {padding:0!important;border:0!important;background:transparent!important;}
+.rems-hotel-preview .rh2-pet-body {position:relative;display:block!important;padding:0!important;}
+.rems-hotel-preview .rg-dropdown-button {display:block!important;width:100%;padding:10px 12px!important;border:1px solid #e2d9cc!important;border-radius:10px!important;background:#faf7f0!important;}
+.rems-hotel-preview .rg-dropdown-value {display:grid!important;grid-template-columns:40px minmax(0,1fr) auto;gap:4px 9px;align-items:center;grid-template-rows:minmax(40px,auto) auto;}
+.rems-hotel-preview .rh5-avatar {width:40px;height:40px;grid-row:1;}
+.rems-hotel-preview .rh5-info {grid-column:2;grid-row:1;}
+.rems-hotel-preview .rh6-rate {grid-column:3;grid-row:1;font-size:12px;font-weight:600;text-align:right;}
+.rems-hotel-preview .rh5-change {grid-column:2/4;justify-self:end;margin-right:32px;border:1px solid #d9cdbb;border-radius:6px;padding:4px 7px;text-decoration:none;line-height:18px;}
+.rems-hotel-preview .rh6-remove {position:absolute;right:12px;top:0;transform:translateY(0);width:27px;height:28px;display:grid;place-items:center;padding:0;border:1px solid #d9cdbb;border-radius:6px;background:#fffdf9;color:#a84425;cursor:pointer;z-index:2;}
+.rems-hotel-preview .rh6-remove[hidden] {display:none!important;}
+.rems-hotel-preview .rh2-pet-body:has(.rh5-change) .rh6-remove {top:55px;}
+.rems-hotel-preview .rh2-add {margin:2px 0!important;}
+
+
+/* REMS_HOTEL_EMPTY_CARD_FIX_V7 */
+
+/* Empty pet card: full-width selection */
+.rems-hotel-preview
+.rg-dropdown-button:not(:has(.rh5-avatar)) {
+    min-height: 48px;
+    padding: 12px 44px 12px 14px !important;
+    text-align: left !important;
+}
+
+.rems-hotel-preview
+.rg-dropdown-value:not(:has(.rh5-avatar)) {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    white-space: normal !important;
+    word-break: normal !important;
+    overflow-wrap: normal !important;
+    line-height: 22px !important;
+    text-align: left !important;
+}
+
+/* Align remove button in empty cards */
+.rems-hotel-preview
+.rh2-pet-body:not(:has(.rh5-avatar)) .rh6-remove {
+    top: 10px !important;
+    right: 10px !important;
+}
+
+/* Preserve comfortable card spacing */
+.rems-hotel-preview .rhp-extra {
+    gap: 10px !important;
+}
+
+.rems-hotel-preview .rh2-dropdown {
+    width: 100%;
+    min-width: 0;
+}
+
+.rems-hotel-preview .rg-dropdown-list {
+    max-height: 180px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+
+/* REMS hotel care quote */
+.rh-care-form {display:grid;gap:12px;}
+.rh-care-form .rh-care-card {display:grid;gap:10px;padding:12px;border:1px solid #e1d8ca;border-radius:10px;}
+.rh-care-form .rh-care-field {display:grid;gap:5px;}
+.rh-care-form .rh-care-field select,.rh-care-form textarea {width:100%;box-sizing:border-box;}
+.rh-care-form .rh-care-check {display:flex;align-items:flex-start;gap:8px;}
+.rems-action-dialog:has(.rh-care-form) {max-height:85vh;overflow-y:auto;width:min(520px,calc(100vw - 32px));}

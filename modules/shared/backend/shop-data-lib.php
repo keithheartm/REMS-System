@@ -573,7 +573,7 @@ function handleShopRequest(string $action): never
                 }
             }
             checkShopMaintenance($data, $next);
-            checkAppointmentChanges($data['shop']['records'][APPOINTMENTS] ?? [], $next['records'][APPOINTMENTS]);
+            checkAppointmentChanges($data['shop']['records'][APPOINTMENTS] ?? [], $next['records'][APPOINTMENTS], $data);
             auditShopSave($data, $account, $next);
             $data['shop'] = $next;
             $data['revision']++;
@@ -641,7 +641,7 @@ function saveStaffRecord(array &$data, array $account, array $payload, mixed $ty
         }
     }
     checkShopMaintenance($data, $next);
-    checkAppointmentChanges($data['shop']['records'][APPOINTMENTS], $next['records'][APPOINTMENTS]);
+    checkAppointmentChanges($data['shop']['records'][APPOINTMENTS], $next['records'][APPOINTMENTS], $data);
     auditShopSave($data, $account, $next);
     $data['shop'] = $next;
     $data['revision']++;

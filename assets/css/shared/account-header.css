@@ -1,0 +1,438 @@
+/* Consistent compact account and notification controls, scoped to authenticated dashboards. */
+.rems-header-actions {
+    --rh-bg:#fffdfa; --rh-border:#ded8cf; --rh-text:#63452e; --rh-muted:#857568;
+    --rh-hover:#f6ecdf; --rh-hover-border:#c9b49e; --rh-avatar:#f2e5d2;
+    --rh-separator:#e9e1d7; --rh-accent:#b74720; --rh-shadow:#35251720;
+    position:relative; display:flex; align-items:center; justify-content:flex-end; gap:10px; flex-shrink:0;
+    font-family:inherit; font-size:13px; font-weight:500; line-height:1.4; color:var(--rh-text); z-index:120;
+}
+[data-theme="dark"] .rems-header-actions {
+    --rh-bg:#302a27; --rh-border:#5c5049; --rh-text:#f5e7d8; --rh-muted:#c5b4a7;
+    --rh-hover:#49382f; --rh-hover-border:#8b6b58; --rh-avatar:#4b3b32;
+    --rh-separator:#584a40; --rh-accent:#f4a17e; --rh-shadow:#0005;
+}
+.admin-header:has(.rems-header-actions) { gap:12px; min-height:56px; height:auto; padding-block:7px; }
+.rems-header-actions .rems-header-disclosure { margin:0; padding:0; position:static; }
+.rems-header-actions .rems-header-trigger {
+    display:inline-flex; align-items:center; justify-content:center; gap:8px; height:42px; min-height:42px;
+    padding:0 13px; border:1px solid var(--rh-border); border-radius:9px; background:var(--rh-bg);
+    color:var(--rh-text); box-shadow:none; cursor:pointer; list-style:none; white-space:nowrap; font:inherit;
+}
+.rems-header-actions .rems-header-bell { position:relative; width:42px; min-width:42px; padding:0; }
+.rems-header-actions .rems-header-trigger::-webkit-details-marker { display:none; }
+.rems-header-actions .rems-header-trigger::marker { content:""; }
+.rems-header-actions .rems-header-trigger::after { content:none; }
+.rems-header-actions .rems-header-trigger:hover,.rems-header-actions details[open]>.rems-header-trigger { background:var(--rh-hover); border-color:var(--rh-hover-border); }
+.rems-header-actions svg { flex-shrink:0; display:block; }
+.rems-header-actions summary:focus-visible,.rems-header-actions button:focus-visible,.rems-header-actions a:focus-visible { outline:2px solid var(--rh-accent); outline-offset:2px; }
+.rems-header-actions .rems-header-count {
+    position:absolute; top:-5px; right:-5px; min-width:17px; padding:2px 4px; border:2px solid var(--rh-bg); border-radius:20px;
+    background:#b74720; color:white; text-align:center; font-size:10px; font-weight:700; line-height:13px;
+}
+.rems-header-actions [hidden] { display:none!important; }
+.rems-header-actions .rems-header-panel {
+    position:absolute; right:0; top:calc(100% + 10px); width:min(280px,calc(100vw - 24px)); min-width:0; max-width:none;
+    margin:0; padding:10px; border:1px solid var(--rh-separator); border-radius:12px; background:var(--rh-bg); color:var(--rh-text);
+    box-shadow:0 12px 32px var(--rh-shadow); z-index:150; text-align:left;
+}
+.rems-header-actions details:not([open])>.rems-header-panel { display:none!important; }
+.rems-header-actions .rems-header-identity { display:flex; align-items:center; gap:11px; padding:10px 8px 14px; margin-bottom:6px; border-bottom:1px solid var(--rh-separator); }
+.rems-header-actions .rems-header-identity>div:last-child { min-width:0; }
+.rems-header-actions .rems-header-username { display:block; font-size:13px; overflow-wrap:anywhere; font-weight:700; }
+.rems-header-actions .rems-header-identity small { display:block; margin-top:3px; color:var(--rh-muted); font-size:11px; overflow-wrap:anywhere; }
+.rems-header-actions .rems-header-avatar { display:grid; place-items:center; width:42px; height:42px; flex-shrink:0; border-radius:50%; background:var(--rh-avatar); }
+.rems-header-actions .rems-header-option {
+    display:flex; align-items:center; justify-content:flex-start; gap:10px; width:100%; min-height:40px; margin:0;
+    padding:9px 10px; border:0; border-radius:7px; background:transparent; color:var(--rh-text); font:inherit; text-decoration:none; text-align:left; cursor:pointer;
+}
+.rems-header-actions .rems-header-option:hover { background:var(--rh-hover); }
+.rems-header-actions .rems-header-logout { color:var(--rh-accent); }
+.rems-header-actions .rems-header-logout-form,.rems-header-actions .rems-header-separator { margin:6px 0 0; padding-top:6px; border:0; border-top:1px solid var(--rh-separator); }
+.rems-header-actions .theme-switch { margin-left:auto; flex-shrink:0; }
+.rems-header-actions .rems-header-notification-panel { width:min(320px,calc(100vw - 24px)); padding:14px; }
+.rems-header-actions .rems-header-notification-panel h2 { font-size:15px; margin:0 0 3px; font-weight:700; color:var(--rh-text); }
+.rems-header-actions .rems-header-subtitle,.rems-header-actions .rems-header-empty { color:var(--rh-muted); font-size:12px; margin:4px 0 10px; }
+.rems-header-actions .rems-header-alert-list { list-style:none; margin:0; padding:0; max-height:300px; overflow:auto; }
+.rems-header-actions .rems-header-alert-list li { display:flex; align-items:flex-start; gap:9px; padding:10px 0; border-top:1px solid var(--rh-separator); }
+.rems-header-actions .rems-header-alert-list li>svg { color:var(--rh-accent); margin-top:2px; }
+.rems-header-actions .rems-header-alert-list strong,.rems-header-actions .rems-header-alert-list small { display:block; }
+.rems-header-actions .rems-header-alert-list small { color:var(--rh-muted); font-size:12px; }
+.rems-header-actions .rems-header-text-button { display:inline-block; background:transparent; border:0; padding:4px 0; color:var(--rh-accent); text-decoration:underline; font:inherit; font-size:12px; }
+.rems-customer-account-username { overflow-wrap:anywhere; }
+@media(max-width:580px){.rems-header-actions{gap:6px}.rems-header-actions .rems-header-trigger{height:38px;min-height:38px;padding:0 9px}.rems-header-actions .rems-header-bell{width:38px;min-width:38px;padding:0}.admin-header:has(.rems-header-actions){flex-wrap:wrap;justify-content:space-between}.rems-header-actions .rems-header-panel{max-width:calc(100vw - 24px)}}
+
+/* REMS header alignment V2: remove inline-summary baseline gaps and normalize both controls. */
+#customer-portal .portal-header .portal-header-actions,
+.rems-header-actions {
+    --rems-control-height: 42px;
+    display: flex;
+    align-items: center;
+}
+#customer-portal .portal-header .portal-header-actions > #portal-notifications,
+#customer-portal .portal-header .portal-header-actions > #portal-account-menu,
+.rems-header-actions > .rems-header-disclosure {
+    box-sizing: border-box;
+    display: block;
+    align-self: center;
+    flex: 0 0 auto;
+    height: var(--rems-control-height);
+    min-height: var(--rems-control-height);
+    margin: 0;
+    padding: 0;
+}
+#customer-portal .portal-header .portal-header-actions > #portal-notifications > summary,
+#customer-portal .portal-header .portal-header-actions > #portal-account-menu > summary,
+.rems-header-actions > .rems-header-disclosure > .rems-header-trigger {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: var(--rems-control-height);
+    min-height: var(--rems-control-height);
+    max-height: var(--rems-control-height);
+    margin: 0;
+    padding: 0 13px;
+    line-height: 1.4;
+    border-radius: 9px;
+    vertical-align: middle;
+}
+#customer-portal .portal-header .portal-header-actions > #portal-notifications > summary,
+.rems-header-actions > .rems-header-disclosure > .rems-header-bell {
+    position: relative;
+    flex-shrink: 0;
+    width: var(--rems-control-height);
+    min-width: var(--rems-control-height);
+    max-width: var(--rems-control-height);
+    padding: 0;
+}
+#customer-portal .portal-header .portal-header-actions > #portal-notifications > summary,
+#customer-portal .portal-header .portal-header-actions > #portal-account-menu > summary {
+    border: 1px solid #ded8cf;
+    background: #fffdfa;
+    color: #63452e;
+    box-shadow: none;
+}
+#customer-portal .portal-header .portal-header-actions > #portal-notifications > summary:hover,
+#customer-portal .portal-header .portal-header-actions > #portal-account-menu > summary:hover,
+#customer-portal .portal-header .portal-header-actions > details[open] > summary {
+    background: #f6ecdf;
+    border-color: #c9b49e;
+}
+#customer-portal .portal-header .portal-header-actions > details > summary > svg {
+    display: block;
+    flex-shrink: 0;
+}
+@media (max-width: 580px) {
+    #customer-portal .portal-header .portal-header-actions,
+    .rems-header-actions { --rems-control-height: 38px; gap: 6px; }
+    #customer-portal .portal-header .portal-header-actions > #portal-account-menu > summary,
+    .rems-header-actions > .rems-header-disclosure > .rems-header-account { padding-inline: 9px; }
+}
+
+/* Customer theme control appears inside the existing profile dropdown. */
+#portal-account-menu .rems-customer-theme-switch {
+    display:flex; align-items:center; justify-content:flex-start; gap:10px; width:100%; min-height:40px;
+    font-family:inherit; text-align:left; cursor:pointer;
+}
+#portal-account-menu .rems-customer-theme-switch>svg { flex-shrink:0; }
+#portal-account-menu .rems-customer-theme-track {
+    display:inline-flex; align-items:center; flex:0 0 32px; width:32px; height:18px; margin-left:auto;
+    padding:2px; border:1px solid #b9a995; border-radius:20px; background:#e9dfd1; transition:background-color .16s ease;
+}
+#portal-account-menu .rems-customer-theme-track::after {
+    content:""; display:block; width:12px; height:12px; border-radius:50%; background:#fffdfa;
+    box-shadow:0 1px 3px #49372c40; transform:translateX(0); transition:transform .16s ease;
+}
+#portal-account-menu .rems-customer-theme-switch[aria-checked="true"] .rems-customer-theme-track {
+    background:#a96c36; border-color:#e8bd73;
+}
+#portal-account-menu .rems-customer-theme-switch[aria-checked="true"] .rems-customer-theme-track::after { transform:translateX(14px); }
+@media (prefers-reduced-motion:reduce) {
+    #portal-account-menu .rems-customer-theme-track,#portal-account-menu .rems-customer-theme-track::after { transition:none; }
+}
+/* Brand typography: use the requested families where installed, with readable local fallbacks. */
+@media screen {
+    html[data-rems-customer-theme] body,html[data-rems-customer-theme] body dialog {
+        font-family:"DM Sans","Segoe UI",Arial,sans-serif;
+    }
+    html[data-rems-customer-theme] #customer-portal h1,
+    html[data-rems-customer-theme] #customer-portal h2,
+    html[data-rems-customer-theme] #customer-portal h3,
+    html[data-rems-customer-theme] #customer-portal h4,
+    html[data-rems-customer-theme] body dialog h1,
+    html[data-rems-customer-theme] body dialog h2,
+    html[data-rems-customer-theme] body dialog h3,
+    html[data-rems-customer-theme] body dialog h4 {
+        font-family:"Nunito Sans","DM Sans","Segoe UI",Arial,sans-serif;
+    }
+    html[data-rems-customer-theme="dark"] {
+        color-scheme:dark;
+        --rems-dark-page:#211b17; --rems-dark-surface:#302620; --rems-dark-raised:#392d24;
+        --rems-dark-field:#281f1a; --rems-dark-border:#5a493d; --rems-dark-ink:#f3e7d8; --rems-dark-muted:#cbb8a5;
+        --rems-dark-gold:#e9bd67; --rems-dark-rust:#9c4429; --rems-dark-accent:#f1ab89;
+        --retail-ink:var(--rems-dark-ink); --retail-muted:var(--rems-dark-muted);
+        --retail-paper:var(--rems-dark-surface); --retail-line:var(--rems-dark-border);
+        --retail-orange:var(--rems-dark-rust); --retail-gold:#62472b;
+        --ink:var(--rems-dark-ink); --rust:var(--rems-dark-rust); --gold:#62472b;
+        --cream:var(--rems-dark-raised); --line:var(--rems-dark-border); --paper:var(--rems-dark-page);
+        background:var(--rems-dark-page);
+    }
+    html[data-rems-customer-theme="dark"] body,html[data-rems-customer-theme="dark"] body #customer-portal {
+        background:var(--rems-dark-page); color:var(--rems-dark-ink);
+    }
+    html[data-rems-customer-theme="dark"] #customer-portal .portal-header {
+        background:var(--rems-dark-surface); color:var(--rems-dark-ink); border-color:var(--rems-dark-border);
+    }
+    html[data-rems-customer-theme="dark"] #customer-portal .portal-header .portal-header-actions > #portal-notifications > summary,
+    html[data-rems-customer-theme="dark"] #customer-portal .portal-header .portal-header-actions > #portal-account-menu > summary {
+        background:var(--rems-dark-raised); color:var(--rems-dark-ink); border-color:var(--rems-dark-border);
+    }
+    html[data-rems-customer-theme="dark"] #customer-portal .portal-header .portal-header-actions > details[open] > summary,
+    html[data-rems-customer-theme="dark"] #customer-portal .portal-header .portal-header-actions > #portal-notifications > summary:hover,
+    html[data-rems-customer-theme="dark"] #customer-portal .portal-header .portal-header-actions > #portal-account-menu > summary:hover {
+        background:#4b3627; color:#f7e7d0; border-color:#806141;
+    }
+    html[data-rems-customer-theme="dark"] #customer-portal #portal-account-menu .portal-account-panel,
+    html[data-rems-customer-theme="dark"] #customer-portal #portal-notifications .portal-notification-panel {
+        background:var(--rems-dark-surface); border-color:var(--rems-dark-border);
+        color:var(--rems-dark-ink); box-shadow:0 14px 34px #0006;
+    }
+    html[data-rems-customer-theme="dark"] #customer-portal #portal-account-menu .portal-account-option {
+        background:transparent; color:var(--rems-dark-ink);
+    }
+    html[data-rems-customer-theme="dark"] #customer-portal #portal-account-menu .portal-account-option:hover,
+    html[data-rems-customer-theme="dark"] #customer-portal #portal-account-menu .portal-logout-button:hover {
+        background:#493629;
+    }
+    html[data-rems-customer-theme="dark"] #customer-portal #portal-account-menu .portal-logout-button { color:var(--rems-dark-accent); }
+    html[data-rems-customer-theme="dark"] #customer-portal #portal-account-menu .portal-profile-avatar { background:#513c2c; color:var(--rems-dark-gold); }
+    html[data-rems-customer-theme="dark"] #customer-portal #portal-account-menu .portal-account-identity small { color:var(--rems-dark-muted); }
+    html[data-rems-customer-theme="dark"] #customer-portal .portal-header nav button[aria-current] {
+        background:#4c3826; color:#f5cf8a; border-color:#9e7945;
+    }
+    html[data-rems-customer-theme="dark"] #customer-portal .portal-header nav button:hover { background:#403128; }
+    html[data-rems-customer-theme="dark"] #customer-portal .portal-notification-count { background:#a8462d; color:#fff5ed; border-color:var(--rems-dark-surface); }
+    html[data-rems-customer-theme="dark"] #customer-portal .portal-card,
+    html[data-rems-customer-theme="dark"] body dialog { color:var(--rems-dark-ink); }
+    html[data-rems-customer-theme="dark"] #customer-portal input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    html[data-rems-customer-theme="dark"] #customer-portal select,html[data-rems-customer-theme="dark"] #customer-portal textarea,
+    html[data-rems-customer-theme="dark"] body dialog input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    html[data-rems-customer-theme="dark"] body dialog select,html[data-rems-customer-theme="dark"] body dialog textarea {
+        color:var(--rems-dark-ink); background-color:var(--rems-dark-field); border-color:var(--rems-dark-border);
+    }
+    html[data-rems-customer-theme="dark"] body input::placeholder,
+    html[data-rems-customer-theme="dark"] body textarea::placeholder { color:#bca996; opacity:1; }
+    html[data-rems-customer-theme="dark"] body input[type="checkbox"],
+    html[data-rems-customer-theme="dark"] body input[type="radio"] { accent-color:#e9bd67; }
+    html[data-rems-customer-theme="dark"] body button:focus-visible,
+    html[data-rems-customer-theme="dark"] body summary:focus-visible,
+    html[data-rems-customer-theme="dark"] body input:focus-visible,
+    html[data-rems-customer-theme="dark"] body select:focus-visible,
+    html[data-rems-customer-theme="dark"] body textarea:focus-visible { outline-color:var(--rems-dark-gold); }
+    html[data-rems-customer-theme="dark"] body #portal-history .ra-status[data-status="Accepted"],
+    html[data-rems-customer-theme="dark"] body #portal-history .ra-status[data-status="Completed"],
+    html[data-rems-customer-theme="dark"] body #portal-history .ra-modern-card[data-kind="Upcoming"] .ra-status {
+        background:#293c2c; color:#acd5b1;
+    }
+    html[data-rems-customer-theme="dark"] body #portal-history .ra-status[data-status="Pending acceptance"],
+    html[data-rems-customer-theme="dark"] body #portal-history [data-kind="Pending Payment"] .ra-status {
+        background:#4c3826; color:#eac577;
+    }
+    html[data-rems-customer-theme="dark"] body #portal-history .ra-status[data-status="Cancelled"] {
+        background:#482d28; color:#ffae9f;
+    }
+}
+
+/* Shared dashboard palette: Staff, Admin, and Super Admin use the same colors as Customer. */
+#profile-menu .rems-customer-theme-switch {
+    display:flex; align-items:center; justify-content:flex-start; gap:10px; width:100%; min-height:40px;
+}
+#profile-menu .rems-customer-theme-track,
+#profile-menu #quick-theme .theme-switch {
+    display:inline-flex; position:relative; align-items:center; box-sizing:border-box; flex:0 0 32px; width:32px; height:18px; margin-left:auto;
+    padding:2px; border:1px solid #b9a995; border-radius:20px; background:#e9dfd1; transition:background-color .16s ease;
+}
+#profile-menu .rems-customer-theme-track::after,
+#profile-menu #quick-theme .theme-switch::after {
+    position:static; content:""; display:block; width:12px; height:12px; border-radius:50%;
+    background:#fffdfa; box-shadow:0 1px 3px #49372c40; transform:translateX(0); transition:transform .16s ease;
+}
+#profile-menu #quick-theme .theme-switch::before { content:none; }
+#profile-menu .rems-customer-theme-switch[aria-checked="true"] .rems-customer-theme-track,
+#profile-menu #quick-theme[aria-checked="true"] .theme-switch { background:#a96c36; border-color:#e8bd73; }
+#profile-menu .rems-customer-theme-switch[aria-checked="true"] .rems-customer-theme-track::after,
+#profile-menu #quick-theme[aria-checked="true"] .theme-switch::after { transform:translateX(14px); }
+@media(prefers-reduced-motion:reduce){
+    #profile-menu .rems-customer-theme-track,#profile-menu .rems-customer-theme-track::after,
+    #profile-menu #quick-theme .theme-switch,#profile-menu #quick-theme .theme-switch::after {transition:none;}
+}
+@media screen {
+    html[data-rems-dashboard-theme] body, html[data-rems-dashboard-theme] body dialog {
+        font-family:"DM Sans","Segoe UI",Arial,sans-serif;
+    }
+    html[data-rems-dashboard-theme] #admin h1,
+    html[data-rems-dashboard-theme] #admin h2,
+    html[data-rems-dashboard-theme] #admin h3,
+    html[data-rems-dashboard-theme] #admin h4,
+    html[data-rems-dashboard-theme] body dialog h1,
+    html[data-rems-dashboard-theme] body dialog h2,
+    html[data-rems-dashboard-theme] body dialog h3,
+    html[data-rems-dashboard-theme] body dialog h4 { font-family:"Nunito Sans","DM Sans","Segoe UI",Arial,sans-serif; }
+    html[data-rems-dashboard-theme="dark"] {
+        color-scheme:dark;
+        --rems-dark-page:#211b17; --rems-dark-surface:#302620; --rems-dark-raised:#392d24;
+        --rems-dark-field:#281f1a; --rems-dark-border:#5a493d; --rems-dark-ink:#f3e7d8; --rems-dark-muted:#cbb8a5;
+        --rems-dark-gold:#e9bd67; --rems-dark-rust:#9c4429; --rems-dark-accent:#f1ab89;
+        --retail-ink:var(--rems-dark-ink); --retail-muted:var(--rems-dark-muted);
+        --retail-paper:var(--rems-dark-surface); --retail-line:var(--rems-dark-border);
+        --retail-orange:var(--rems-dark-rust); --retail-gold:#62472b;
+        --ink:var(--rems-dark-ink); --rust:var(--rems-dark-rust); --gold:#62472b;
+        --cream:var(--rems-dark-raised); --line:var(--rems-dark-border); --paper:var(--rems-dark-surface);
+        background:var(--rems-dark-page);
+    }
+    html[data-rems-dashboard-theme="dark"] body,
+    html[data-rems-dashboard-theme="dark"] body #admin,
+    html[data-rems-dashboard-theme="dark"] #admin .workspace { background:var(--rems-dark-page); color:var(--rems-dark-ink); }
+    html[data-rems-dashboard-theme="dark"] #admin .sidebar {
+        background:var(--rems-dark-surface); color:var(--rems-dark-ink); border-color:var(--rems-dark-border);
+    }
+    html[data-rems-dashboard-theme="dark"] #admin .sidebar nav button { color:var(--rems-dark-ink); }
+    html[data-rems-dashboard-theme="dark"] #admin .sidebar nav button:hover { background:var(--rems-dark-raised); }
+    html[data-rems-dashboard-theme="dark"] #admin .sidebar nav button[aria-current="page"] {
+        background:#4c3826; color:#f5cf8a;
+    }
+    html[data-rems-dashboard-theme="dark"] #admin .sidebar nav button[aria-current="page"] span { color:#f5cf8a; }
+    html[data-rems-dashboard-theme="dark"] #admin .sidebar .logout { color:var(--rems-dark-accent); border-color:var(--rems-dark-border); }
+    html[data-rems-dashboard-theme="dark"] #admin .admin-header { color:var(--rems-dark-ink); border-color:var(--rems-dark-border); }
+    html[data-rems-dashboard-theme="dark"] #admin .rems-header-actions {
+        --rh-bg:var(--rems-dark-raised); --rh-border:var(--rems-dark-border); --rh-text:var(--rems-dark-ink); --rh-muted:var(--rems-dark-muted);
+        --rh-hover:#4c3826; --rh-hover-border:#806141; --rh-avatar:#513c2c;
+        --rh-separator:var(--rems-dark-border); --rh-accent:var(--rems-dark-accent); --rh-shadow:#0006;
+    }
+    html[data-rems-dashboard-theme="dark"] #admin .rems-header-actions .rems-header-panel { background:var(--rems-dark-surface); }
+    html[data-rems-dashboard-theme="dark"] #admin .rems-header-actions .rems-header-avatar { color:var(--rems-dark-gold); }
+    html[data-rems-dashboard-theme="dark"] #admin .panel,
+    html[data-rems-dashboard-theme="dark"] #admin .stat,
+    html[data-rems-dashboard-theme="dark"] #admin .maintenance-tile,
+    html[data-rems-dashboard-theme="dark"] #admin .maintenance-history-table,
+    html[data-rems-dashboard-theme="dark"] #admin .inventory-table,
+    html[data-rems-dashboard-theme="dark"] #admin .settings-card {
+        background:var(--rems-dark-surface); color:var(--rems-dark-ink); border-color:var(--rems-dark-border);
+        box-shadow:0 2px 8px #0003;
+    }
+    html[data-rems-dashboard-theme="dark"] #admin .subtitle,
+    html[data-rems-dashboard-theme="dark"] #admin .stat small { color:var(--rems-dark-muted); }
+    html[data-rems-dashboard-theme="dark"] #admin .inventory-table th,
+    html[data-rems-dashboard-theme="dark"] #admin .maintenance-history-table th {
+        background:#4a3528; color:#f3e7d8; border-color:var(--rems-dark-border);
+    }
+    html[data-rems-dashboard-theme="dark"] #admin .inventory-table tbody tr:nth-child(odd),
+    html[data-rems-dashboard-theme="dark"] #admin .maintenance-history-table tbody tr:nth-child(odd) { background:#362a22; }
+    html[data-rems-dashboard-theme="dark"] #admin .inventory-table td,
+    html[data-rems-dashboard-theme="dark"] #admin .maintenance-history-table td { border-color:#55453a; }
+    html[data-rems-dashboard-theme="dark"] #admin .status.in-stock,
+    html[data-rems-dashboard-theme="dark"] #admin .maintenance-badge[data-paused="false"],
+    html[data-rems-dashboard-theme="dark"] #admin .operation-badge.active { background:#293c2c; color:#acd5b1; }
+    html[data-rems-dashboard-theme="dark"] #admin .status.low-stock,
+    html[data-rems-dashboard-theme="dark"] #admin .maintenance-badge[data-paused="true"],
+    html[data-rems-dashboard-theme="dark"] #admin .maintenance-notice { background:#4c3826; color:#eac577; }
+    html[data-rems-dashboard-theme="dark"] #admin .status.out-stock { background:#482d28; color:#ffae9f; }
+    html[data-rems-dashboard-theme="dark"] #admin #staff-booking-calendar {
+        --sc-ink:var(--rems-dark-ink); --sc-muted:var(--rems-dark-muted); --sc-line:var(--rems-dark-border);
+        --sc-orange:var(--rems-dark-rust); --sc-green:#acd5b1;
+    }
+    html[data-rems-dashboard-theme="dark"] #admin input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]),
+    html[data-rems-dashboard-theme="dark"] #admin select,html[data-rems-dashboard-theme="dark"] #admin textarea,
+    html[data-rems-dashboard-theme="dark"] body dialog input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]),
+    html[data-rems-dashboard-theme="dark"] body dialog select, html[data-rems-dashboard-theme="dark"] body dialog textarea {
+        background-color:var(--rems-dark-field); color:var(--rems-dark-ink); border-color:var(--rems-dark-border);
+    }
+    html[data-rems-dashboard-theme="dark"] body dialog { background:var(--rems-dark-surface); color:var(--rems-dark-ink); border-color:var(--rems-dark-border); }
+    html[data-rems-dashboard-theme="dark"] body input::placeholder,
+    html[data-rems-dashboard-theme="dark"] body textarea::placeholder {color:#bca996;opacity:1;}
+    html[data-rems-dashboard-theme="dark"] body input[type="checkbox"],
+    html[data-rems-dashboard-theme="dark"] body input[type="radio"] {accent-color:#e9bd67;}
+    html[data-rems-dashboard-theme="dark"] body button:focus-visible,
+    html[data-rems-dashboard-theme="dark"] body summary:focus-visible,
+    html[data-rems-dashboard-theme="dark"] body input:focus-visible,
+    html[data-rems-dashboard-theme="dark"] body select:focus-visible,
+    html[data-rems-dashboard-theme="dark"] body textarea:focus-visible {outline-color:var(--rems-dark-gold);}
+}
+
+/* REMS_STAFF_SIDEBAR_PARITY_V1
+   Staff uses the same cream/gold and espresso navigation as the Admin reference.
+   Deliberately scoped to Staff: no other role's styles or navigation are changed. */
+@media screen {
+    html #admin[data-role="staff"] > .sidebar {
+        --rems-staff-sidebar:#f8f7f2;
+        --rems-staff-sidebar-line:#e5dfd6;
+        --rems-staff-sidebar-ink:#38271e;
+        --rems-staff-sidebar-selected:#fbefcf;
+        --rems-staff-sidebar-selected-ink:#513a23;
+        --rems-staff-sidebar-hover:#f2eadc;
+        --rems-staff-sidebar-logout:#b74720;
+        background:var(--rems-staff-sidebar)!important;
+        color:var(--rems-staff-sidebar-ink)!important;
+        border-right-color:var(--rems-staff-sidebar-line)!important;
+    }
+    html[data-rems-dashboard-theme="dark"] #admin[data-role="staff"] > .sidebar,
+    html[data-theme="dark"] #admin[data-role="staff"] > .sidebar {
+        --rems-staff-sidebar:#2b211c;
+        --rems-staff-sidebar-line:#5a493d;
+        --rems-staff-sidebar-ink:#f3e7d8;
+        --rems-staff-sidebar-selected:#4c3826;
+        --rems-staff-sidebar-selected-ink:#f5cf8a;
+        --rems-staff-sidebar-hover:#392d24;
+        --rems-staff-sidebar-logout:#f1ab89;
+    }
+    html #admin[data-role="staff"] > .sidebar .admin-brand,
+    html #admin[data-role="staff"] > .sidebar nav,
+    html #admin[data-role="staff"] > .sidebar .logout-form {
+        background:transparent!important;
+        color:var(--rems-staff-sidebar-ink)!important;
+        border-color:var(--rems-staff-sidebar-line)!important;
+    }
+    html #admin[data-role="staff"] > .sidebar nav button {
+        background:transparent!important;
+        color:var(--rems-staff-sidebar-ink)!important;
+        box-shadow:none!important;
+    }
+    html #admin[data-role="staff"] > .sidebar nav button span:not(.request-nav-count) {
+        color:inherit!important;
+    }
+    html #admin[data-role="staff"] > .sidebar nav button:hover {
+        background:var(--rems-staff-sidebar-hover)!important;
+        color:var(--rems-staff-sidebar-ink)!important;
+    }
+    html #admin[data-role="staff"] > .sidebar nav button[aria-current="page"],
+    html #admin[data-role="staff"] > .sidebar nav button[aria-current="page"]:hover {
+        background:var(--rems-staff-sidebar-selected)!important;
+        color:var(--rems-staff-sidebar-selected-ink)!important;
+        border-color:transparent!important;
+    }
+    html #admin[data-role="staff"] > .sidebar nav button[aria-current="page"] span:not(.request-nav-count) {
+        color:inherit!important;
+    }
+    html #admin[data-role="staff"] > .sidebar .logout-form .logout,
+    html #admin[data-role="staff"] > .sidebar > .logout {
+        background:transparent!important;
+        color:var(--rems-staff-sidebar-logout)!important;
+        border-top-color:var(--rems-staff-sidebar-line)!important;
+    }
+    html #admin[data-role="staff"] > .sidebar .logout span {
+        color:inherit!important;
+    }
+    /* Restore the same original gold wave used on the Admin light sidebar.
+       The wave stays hidden in dark mode, as on the Admin reference. */
+    html #admin[data-role="staff"] > .sidebar::after {
+        content:""!important; display:block!important;
+        position:absolute; inset:auto auto 0 0;
+        width:100%; height:110px;
+        background:url("../../wave.svg") left bottom / 100% 100% no-repeat!important;
+        opacity:1!important; z-index:-1; pointer-events:none;
+    }
+    html[data-rems-dashboard-theme="dark"] #admin[data-role="staff"] > .sidebar::after,
+    html[data-theme="dark"] #admin[data-role="staff"] > .sidebar::after {
+        background:none!important; display:none!important;
+    }
+}

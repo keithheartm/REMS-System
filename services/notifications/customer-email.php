@@ -78,15 +78,53 @@ function remsCheckCustomerEmailOtp(string $username, string $email, mixed $code)
 
 function remsVerifiedPetEmail(array $data, string $username, string $pet): ?string
 {
-    $contact = $data['customerAccounts'][strtolower($username)]['petNotifications'][strtolower($pet)] ?? [];
-    if (($contact['method'] ?? '') !== 'email' || ($contact['verified'] ?? false) !== true) return null;
-    return remsCustomerGmail($contact['email'] ?? null);
+    $account = $data['customerAccounts'][strtolower($username)] ?? [];
+    $email = $account['email'] ?? '';
+    return ($account['emailVerified'] ?? false) === true && is_string($email) && filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : null;
 }
 
-function remsPetRegistrationMail(string $email, string $pet): array
-{
-    return ['recipient' => $email, 'subject' => 'REMS Pet Registration Confirmation',
-        'body' => "Good day!\n\nYour pet $pet has been successfully registered in REMS. Your email notification contact is verified.\n\nThank you,\nREMS Pet Supplies"];
+function remsPetRegistrationMail(
+    string $email,
+    string $pet,
+    array $details = []
+): array {
+    $owner = (string) ($details['owner'] ?? '');
+    $greeting = $owner !== '' ? "Hi, $owner!" : 'Good day!';
+
+    $body = "$greeting\n\n";
+    $body .= "Welcome to the REMS family!\n\n";
+    $body .= "Your pet $pet has been successfully registered.";
+
+    foreach ([
+        'species' => 'Species',
+        'breed' => 'Breed',
+        'gender' => 'Gender',
+        'weight' => 'Weight (kg)',
+        'size' => 'Pet size',
+        'marking' => 'Color / Markings'
+    ] as $key => $label) {
+        if (isset($details[$key])) {
+            $body .= "\n$label: " . $details[$key];
+        }
+    }
+
+    $body .= "\n\nYour pet registration confirmation is attached as a PDF.";
+    $body .= "\n\nWith care and paws,\nThe REMS Team";
+
+    $document = array_merge($details, [
+        'documentType' => 'pet-registration',
+        'pet' => $pet,
+        'registeredOn' => (new DateTimeImmutable(
+            'now', new DateTimeZone('Asia/Manila')
+        ))->format('F j, Y')
+    ]);
+
+    return [
+        'recipient' => $email,
+        'subject' => 'REMS - Pet Registration Confirmation',
+        'body' => $body,
+        'booking' => $document
+    ];
 }
 
 function remsAppointmentConfirmationMail(string $email, array $row): array
@@ -111,4 +149,19 @@ function remsAppointmentConfirmationMail(string $email, array $row): array
     $body .= "\n\nYour booking confirmation is attached as a PDF. Please keep a copy for your reference and present it " . ($hotel ? 'upon check-in.' : 'upon arrival.');
     $body .= "\n\nThank you for choosing REMS Pet Supplies!";
     return ['recipient' => $email, 'subject' => $subject, 'body' => $body, 'booking' => $row];
+}
+
+function remsRegisteredAccountEmail(
+    array $data,
+    string $username,
+    string $pet = ''
+): ?string
+{
+    $account = $data['customerAccounts'][strtolower($username)] ?? [];
+    $email = $account['email'] ?? '';
+
+    return is_string($email) &&
+        filter_var($email, FILTER_VALIDATE_EMAIL)
+        ? $email
+        : null;
 }

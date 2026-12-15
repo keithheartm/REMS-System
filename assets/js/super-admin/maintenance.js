@@ -38,6 +38,7 @@ document.querySelectorAll('.maintenance-tile').forEach(form => {
             }
             reason.value = '';
             feedback.textContent = 'Maintenance setting saved.';
+            document.dispatchEvent(new CustomEvent('rems:maintenance-changed', {detail: {module: form.elements.module.value, enabled}}));
         } catch (error) {
             feedback.textContent = error instanceof SyntaxError ? 'Unable to save the maintenance change.' : error.message;
         } finally {

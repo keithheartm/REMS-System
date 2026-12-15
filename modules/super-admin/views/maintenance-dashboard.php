@@ -34,8 +34,8 @@ $formatChangeTime = static fn(string $date): string =>
     </aside>
     <main class="workspace maintenance-workspace">
         <header class="admin-header">
-            <span class="admin-header-title">Super Admin Dashboard</span>
-            <span><?= htmlspecialchars($account['username'], ENT_QUOTES, 'UTF-8') ?></span>
+            <span class="admin-header-title">System Administration</span>
+            <?php require __DIR__ . '/../../shared/views/account-header.php'; ?>
         </header>
         <?php if ($selected === 'overview'): ?>
         <h1>Maintenance Overview</h1>

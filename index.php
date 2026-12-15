@@ -2,6 +2,7 @@
 require_once __DIR__ . '/modules/shared/backend/admin-auth.php';
 
 startAdminSession();
+remsEnsureCustomerSession();
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     handleAdminRequest();
@@ -36,8 +37,8 @@ if ($maintenanceEnabled && !$isSuperAdmin) {
 }
 
 $dashboardTitle = $isAdmin
-    ? 'Admin Dashboard'
-    : 'Staff Dashboard';
+    ? 'Shop Management'
+    : 'Shop Operations';
 
 $profileLabel = htmlspecialchars(
     $isAdmin ? 'Admin' : ($account['username'] ?? ''),
@@ -212,6 +213,7 @@ function salesPicker(string $id): void {
     href="assets/css/customer/customer.css?v=<?= filemtime(__DIR__ . '/assets/css/customer/customer.css') ?>">
 
 <script src="assets/js/customer/customer.js?v=<?= filemtime(__DIR__ . '/assets/js/customer/customer.js') ?>" defer></script>
+<script src="assets/js/customer/account-security.js?v=<?= filemtime(__DIR__ . '/assets/js/customer/account-security.js') ?>" defer></script>
 
 <?php elseif ($showShop): ?>
 
@@ -241,8 +243,16 @@ function salesPicker(string $id): void {
 
 <?php elseif (!$signedIn): ?>
 
-<script src="assets/js/shared/sign-in.js" defer></script>
+<script src="assets/js/shared/sign-in.js?v=<?= filemtime(__DIR__ . '/assets/js/shared/sign-in.js') ?>" defer></script>
+<script src="assets/js/customer/account-security.js?v=<?= filemtime(__DIR__ . '/assets/js/customer/account-security.js') ?>" defer></script>
 
+<?php endif; ?>
+
+<?php if ($showShop || $isSuperAdmin): ?>
+<link rel="stylesheet" href="assets/css/shared/account-header.css?v=<?= filemtime(__DIR__ . '/assets/css/shared/account-header.css') ?>">
+<script src="assets/js/shared/account-header.js?v=<?= filemtime(__DIR__ . '/assets/js/shared/account-header.js') ?>"
+    data-role="<?= htmlspecialchars($account['role'], ENT_QUOTES, 'UTF-8') ?>"
+    data-username="<?= htmlspecialchars($account['username'], ENT_QUOTES, 'UTF-8') ?>" defer></script>
 <?php endif; ?>
 
 </head>
@@ -375,6 +385,25 @@ function salesPicker(string $id): void {
 </div>
 
 <!-- Login and Registration -->
+<dialog id="signup-policy-dialog"
+    aria-labelledby="signup-policy-title">
+
+    <h2 id="signup-policy-title"></h2>
+
+    <p class="signup-policy-draft">
+        Draft policy - subject to shop owner approval.
+    </p>
+
+    <div id="signup-policy-content"></div>
+
+    <button type="button"
+        class="primary"
+        id="signup-policy-close">
+        Close
+    </button>
+
+</dialog>
+
 
 <dialog id="auth"
     data-unavailable="<?= $authUnavailable ? 'true' : 'false' ?>"
@@ -402,23 +431,84 @@ function salesPicker(string $id): void {
             value="login">
 
         <div id="customer-signup-fields" hidden>
+                <h3 class="signup-section signup-full">Personal Information</h3>
 
             <label>
-                Full name
-                <input name="full_name"
-                    autocomplete="name"
-                    maxlength="100"
-                    disabled>
-            </label>
+    First name
+    <input name="first_name"
+        placeholder="Enter your first name"
+        autocomplete="given-name"
+        maxlength="50"
+        disabled>
+</label>
 
+<label>
+    Middle name (optional)
+    <input name="middle_name"
+        placeholder="Enter your middle name"
+        autocomplete="additional-name"
+        maxlength="50"
+        disabled>
+</label>
+
+<label>
+    Last name
+    <input name="last_name"
+        placeholder="Enter your last name"
+        autocomplete="family-name"
+        maxlength="50"
+        disabled>
+</label>
+
+<label>
+    Contact number
+    <input name="phone"
+        type="tel"
+        inputmode="numeric"
+        placeholder="e.g. 09123456789"
+        autocomplete="tel"
+        minlength="11"
+        maxlength="11"
+        pattern="09[0-9]{9}"
+        title="Enter an 11-digit mobile number starting with 09"
+        disabled>
+    <small style="display:block;font-size:12px;color:#857568;margin-top:4px;">
+        Enter your 11-digit mobile number.
+    </small>
+</label>
+
+<label class="signup-full">
+    Complete address
+    <input name="address"
+        placeholder="House no., street, barangay, city"
+        autocomplete="street-address"
+        maxlength="255"
+        disabled>
+</label>
+
+            <h3 class="signup-section signup-full">Account Information</h3>
             <label>
                 Email address
                 <input name="email"
                     type="email"
+                    placeholder="e.g. name@gmail.com"
                     autocomplete="email"
                     maxlength="150"
                     disabled>
             </label>
+
+<label>
+    Confirm email address
+    <input name="confirm_email"
+        type="email"
+        placeholder="Re-enter your email"
+        maxlength="150"
+        disabled>
+</label>
+
+<p class="signup-email-note signup-full">
+    Booking notifications will be sent to your registered email address.
+</p>
 
         </div>
 
@@ -439,21 +529,62 @@ function salesPicker(string $id): void {
                 autocomplete="current-password"
                 maxlength="72"
                 required>
+        <small id="password-requirement"
+            style="display:none;font-size:12px;color:#857568;margin-top:4px;">
+            Must contain at least 12 characters.
+        </small>
         </label>
 
         <label id="password-confirmation" hidden>
-
             Confirm password
-
             <input type="password"
                 name="confirmation"
+                placeholder="Re-enter your password"
                 autocomplete="new-password"
                 maxlength="72"
                 disabled>
-
         </label>
 
-        <p id="auth-error" role="alert"></p>
+        <div id="signup-agreements" hidden>
+    <h3 class="signup-section">Declarations &amp; Agreements</h3>
+
+    <label class="signup-agreement">
+        <input type="checkbox"
+            name="agree_ownership"
+            value="1"
+            disabled>
+        <span>
+            I confirm that I am the owner or authorized
+            caretaker of the pets I register.
+        </span>
+    </label>
+
+    <label class="signup-agreement">
+        <input type="checkbox"
+            name="agree_privacy"
+            value="1"
+            disabled>
+        <span>
+            I have read and agree to the
+            <button type="button" class="signup-policy-link"
+                data-signup-policy="privacy">Privacy Policy</button>.
+        </span>
+    </label>
+
+    <label class="signup-agreement">
+        <input type="checkbox"
+            name="agree_terms"
+            value="1"
+            disabled>
+        <span>
+            I have read and agree to the
+            <button type="button" class="signup-policy-link"
+                data-signup-policy="terms">Terms and Conditions</button>.
+        </span>
+    </label>
+</div>
+
+<p id="auth-error" role="alert"></p>
 
         <button class="primary" id="auth-submit">
             Sign In
@@ -614,53 +745,7 @@ function salesPicker(string $id): void {
                 <?= $dashboardTitle ?>
             </span>
 
-            <details class="profile-menu" id="profile-menu">
-
-                <summary aria-label="<?= $profileLabel ?> profile menu">
-
-                    <span class="profile-name">
-                        <?= $profileLabel ?>
-                    </span>
-
-                    <span class="avatar" aria-hidden="true">
-                        👨
-                    </span>
-
-                </summary>
-
-                <div class="profile-panel">
-
-                    <button type="button" data-section="Dashboard">
-                        Dashboard
-                    </button>
-
-                    <button type="button" data-section="Settings">
-                        Settings
-                    </button>
-
-                    <button type="button"
-                        id="quick-theme"
-                        role="switch"
-                        aria-label="Dark mode"
-                        aria-checked="false">
-
-                        <span id="quick-theme-label">
-                            Switch to dark mode
-                        </span>
-
-                        <span class="theme-switch"
-                            aria-hidden="true">
-                        </span>
-
-                    </button>
-
-                    <button type="button" id="profile-logout">
-                        Logout
-                    </button>
-
-                </div>
-
-            </details>
+            <?php require __DIR__ . '/modules/shared/views/account-header.php'; ?>
 
         </header>
 
@@ -669,13 +754,13 @@ function salesPicker(string $id): void {
         <section id="dashboard">
 
             <h1>
-                <?= $isAdmin ? 'Dashboard' : 'Staff Dashboard' ?>
+                <?= $isAdmin ? 'Business Overview' : 'Daily Overview' ?>
             </h1>
 
             <p class="subtitle">
                 <?= $isAdmin
-                    ? 'Welcome back! Here’s an overview for your shop today.'
-                    : 'Track stock, serve customers, and check upcoming appointments.'
+                    ? 'Monitor sales, inventory, and customer activity.'
+                    : 'Track stock, serve customers, and manage upcoming appointments.'
                 ?>
             </p>
 
@@ -1500,7 +1585,7 @@ function salesPicker(string $id): void {
                         </h2>
 
                         <p>
-                            Choose the name shown in the admin header on this browser.
+                            Choose a display name for your account menu on this browser. Your sign-in username and role stay unchanged.
                         </p>
 
                     </div>

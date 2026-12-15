@@ -17,7 +17,7 @@ const receiptDialog = getPortal('#portal-receipt');
 // Cart keys are exact inventory variant IDs so two sizes of the same product can be reserved separately.
 const cart = new Map();
 const shopVariantSelections = new Map();
-let data = { products: [], days: [], hotelDays: [], hotelCapacity: 0, orders: [], bookings: [], pets: [], ready: false,
+let data = { products: [], days: [], hotelDays: [], hotelCapacity: 0, hotelReservations: [], orders: [], bookings: [], pets: [], ready: false,
     pausedModules: JSON.parse(portal.dataset.pausedModules) };
 let date = '';
 let time = '';
@@ -25,7 +25,7 @@ let month = '';
 let checkoutId = '';
 let loading = false;
 let saving = false;
-let activePage = 'shop';
+let activePage = 'home';
 let displayedBookingPet;
 let markingNotifications = false;
 let renderedNotificationList;
@@ -1986,7 +1986,7 @@ function activityToday() {
     return part('year') + '-' + part('month') + '-' + part('day');
 }
 function activityTerminal(row) {
-    return ['Completed', 'Cancelled', 'Cancelled - No-show', 'Rejected', 'Request expired'].includes(row[4]);
+    return ['Completed', 'Cancelled', 'Cancelled - No-show', 'Rejected', 'Request expired', 'Expired'].includes(row[4]);
 }
 function activityStatus(row) {
     if (row[4] === 'Cancelled - No-show') return 'No-show';
@@ -1999,6 +1999,7 @@ function activityStatus(row) {
 }
 function activityMatches(row, day) {
     if (row[2] === day) return true;
+    if (row[8]?.hotelTest) return !activityTerminal(row) && day >= row[2] && day <= row[8].checkoutDate;
     // Cancelled/no-show reservations show on the original check-in date only.
     return row[1] === 'Pet Hotel Check-in' &&
         ['Scheduled', 'Checked in', 'Completed'].includes(row[4]) &&
@@ -2015,6 +2016,15 @@ function activityDetails(row) {
     const hotel = row[1] === 'Pet Hotel Check-in';
     const card = element('div', 'portal-activity-event ' + (hotel ? 'hotel-event' : 'grooming-event'));
     const header = element('div', 'portal-activity-event-head');
+    if (row[8]?.hotelTest) {
+        header.append(element('strong', '', 'Pet Hotel · Test reservation'), element('span', 'portal-activity-status', row[4]));
+        card.append(header, element('p', '', row[0]),
+            element('p', '', 'Pets: ' + row[8].petNames.join(', ')),
+            element('p', '', 'Check-in: ' + activityDateFormat.format(portalDateObject(row[2])) + ' · ' + activityTime(row[3])),
+            element('p', '', 'Check-out: ' + activityDateFormat.format(portalDateObject(row[8].checkoutDate))),
+            element('p', 'portal-help', row[6] + ' · No real booking or payment'));
+        return card;
+    }
     header.append(element('strong', '', (hotel ? 'Pet Hotel' : row[1]) + ' · ' + row[0]), element('span', 'portal-activity-status', activityStatus(row)));
     card.append(header, element('p', '', (hotel ? 'Check-in: ' : 'Appointment: ') + activityDateFormat.format(portalDateObject(row[2])) + ' · ' + activityTime(row[3])));
     if (hotel && row[8]?.checkoutDate) {
@@ -2050,7 +2060,11 @@ function renderActivityCalendar() {
     const today = activityToday();
     if (!activityDay) activityDay = today;
     if (!activityMonth) activityMonth = activityDay.slice(0, 7);
-    const rows = data.bookings.filter(row => /^\d{4}-\d{2}-\d{2}$/.test(row[2] || ''));
+    const hotelRows = (data.hotelReservations || []).map(row => [
+        row.customer || 'Registered customer', 'Pet Hotel Check-in', row.date, row.time,
+        remsHotelActivityStatus(row), '', row.id, '', {hotelTest:true, checkoutDate:row.checkout, petNames:row.pets.map(p=>p.name)}
+    ]);
+    const rows = [...data.bookings, ...hotelRows].filter(row => /^\d{4}-\d{2}-\d{2}$/.test(row[2] || ''));
     const fingerprint = JSON.stringify([activityMonth, activityDay, today, rows.map(row => [row, activityStatus(row)]), saving, data.pausedModules, data.pets.map(p => p.name)]);
     if (fingerprint === activityFingerprint) return;
     activityFingerprint = fingerprint;
@@ -2099,12 +2113,155 @@ function renderActivityCalendar() {
     body.append(left,detail); target.append(heading,body);
 }
 
+// Hotel reservations are grouped under one owner and one reference, not individual bookings.
+function remsHotelActivityStatus(row, now = Date.now()) {
+    if (['Test Hold','Awaiting Payment','Pending Payment Verification'].includes(row.status)) {
+        const expires = Date.parse(row.expiresAt);
+        if (!Number.isFinite(expires) || expires <= now) return 'Expired';
+    }
+    return row.status || 'Unknown';
+}
+
+function remsHotelActivityCard(row) {
+    const status = remsHotelActivityStatus(row);
+    const pending = ['Test Hold','Awaiting Payment','Pending Payment Verification'].includes(status);
+    const card = element('article','portal-history-row rems-activity-card ra-hotel-reservation');
+    card.dataset.reservationId = row.id;
+    card.dataset.reservationStatus = status;
+    const money = cents => formatMoney(Number(cents || 0)/100);
+    const nights = row.nights + (row.nights === 1 ? ' night' : ' nights');
+    const petCount = row.pets.length + (row.pets.length === 1 ? ' pet' : ' pets');
+    card.append(element('strong','','Pet Hotel - '+status));
+    const owner = element('div','ra-hotel-owner');
+    owner.append(element('small','','Reservation under'),element('b','',row.customer || 'Registered customer'),
+        element('p','ra-hotel-ref',row.id+' · '+petCount+' · '+nights));
+    card.append(owner);
+    const dates=element('div','ra-hotel-dates');
+    for(const [label,value,extra] of [['Check-in',row.date,activityTime(row.time)],['Check-out',row.checkout,'']]){
+        const cell=element('div','ra-hotel-date');
+        cell.append(element('small','',label),element('b','',activityDateFormat.format(portalDateObject(value))));
+        if(extra)cell.append(element('span','',extra));
+        dates.append(cell);
+    }
+    card.append(dates);
+    const pets=element('div','ra-hotel-pets');
+    for (const pet of row.pets) {
+        const line=element('div','ra-hotel-line');
+        const identity=element('div');
+        identity.append(element('b','',pet.name),element('small','',pet.size+' · '+money(pet.rate)+'/night'));
+        line.append(identity,element('b','',money(pet.subtotal)));pets.append(line);
+    }
+    card.append(pets);
+    const total=element('div','ra-hotel-line ra-hotel-total');
+    total.append(element('span','','Estimated stay total'),element('b','',money(row.total)));card.append(total);
+    const details=document.createElement('details');details.dataset.detailKey='hotel-details';
+    details.append(element('summary','','Payment & care details'));
+    const fields=element('div','ra-hotel-payment');
+    const method=({cash:'Cash at store',gcash:'GCash',qrph:'QR Ph'})[row.paymentMethod] || 'Not specified';
+    for(const [label,value] of [['Payment method',method],['Payment status',row.paymentStatus || 'Unpaid'],
+        ['Test reference',row.transactionReference || 'Not submitted'],['Proposed deposit (50%)',money(row.downPayment)],
+        ['Balance after proposed deposit',money(row.remaining)],['Recorded payment',money(row.amountPaid)]]){
+        const line=element('div','ra-hotel-line');line.append(element('span','',label),element('b','',value));fields.append(line);
+    }
+    details.append(fields);
+    const dietLabels={dry:'Dry food',wet:'Wet food',mixed:'Mixed food',special:'Special diet',other:'Other'};
+    const frequencyLabels={'1':'Once a day','2':'Twice a day','3':'Three times a day',custom:'Custom schedule'};
+    for (const pet of row.pets) {
+        const care=element('section','ra-hotel-care');care.append(element('h4','',pet.name+' · Care details'));
+        for(const [label,value] of [['Food arrangement',pet.food==='own'?'Customer-provided food':pet.food],
+            ['Diet',[dietLabels[pet.diet]||pet.diet,pet.dietDetails].filter(Boolean).join(' · ')],
+            ['Feeding frequency',frequencyLabels[pet.frequency]||pet.frequency],['Portion per meal',pet.portion],
+            ['Feeding schedule',pet.schedule],['Feeding instructions',pet.feeding],
+            ['Health',pet.health==='healthy'?'No known health concerns':pet.health],['Health details',pet.healthDetails],['Special care',pet.care]]){
+            if(value)care.append(element('p','',label+': '+value));
+        }
+        details.append(care);
+    }
+    if (row.cancellationReason) details.append(element('p','','Cancellation reason: '+row.cancellationReason));
+    card.append(details,element('p','portal-help','Test reservation only. No real booking or money collected.'));
+    if (pending) {
+        const clock=element('p','ra-hotel-clock');card.append(clock);
+        const tick=()=>{
+            const seconds=Math.max(0,Math.ceil((Date.parse(row.expiresAt)-Date.now())/1000));
+            clock.textContent=seconds?'Hold expires in '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'Hold expired.';
+            return seconds;
+        };
+        tick();
+        const timer=setInterval(()=>{
+            if(!card.isConnected){clearInterval(timer);return;}
+            if(!tick()){clearInterval(timer);if(activePage==='history')renderHistory();}
+        },1000);
+    }
+    if(pending && row.canCancel && Number(row.amountPaid)===0){
+        const cancel=portalButton('Cancel test reservation',async()=>{
+            if(saving)return;
+            const reason=await remsCancellationDialog(row,true);
+            if(!reason || saving)return;
+            saving=true;cancel.disabled=true;
+            try{
+                const result=await request('customer_hotel_hold',{quotation:{operation:'cancel',reference:row.id,reason}});
+                acceptPortal(result.portal);remsSelectActivityFilters('History','Pet Hotel');showPortalPage('history');
+                notice('Test reservation cancelled. Its accommodation hold has been released.');
+            }catch(error){alert(error.message);}
+            finally{saving=false;cancel.disabled=false;refreshPortal();}
+        },'filter ra-hotel-cancel');
+        card.append(cancel);
+    } else if (['Expired','Cancelled'].includes(status) && !data.pausedModules.includes('booking')) {
+        card.append(portalButton('Book a new stay',()=>{
+            showPortalPage('booking');
+            portal.querySelector('[data-booking-service="Pet Hotel Check-in"]')?.click();
+            notice('Choose new stay dates and review each pet before making another test reservation.');
+            refreshPortal();
+        },'filter ra-hotel-cancel'));
+    }
+    return card;
+}
+
 // Lists the signed-in customer’s pickup orders and appointment statuses.
 function renderHistory() {
     const orders = getPortal('#portal-orders');
     const appointments = getPortal('#portal-appointments');
     orders.replaceChildren();
     appointments.replaceChildren();
+    for (const row of data.hotelReservations || []) appointments.append(remsHotelActivityCard(row));
+    for (const row of data.groomingReservations || []) {
+        const card = element('article','portal-history-row rems-activity-card');
+        card.dataset.reservationId = row.id;
+        const pending = ['Awaiting Payment','Pending Payment Verification'].includes(row.status);
+        const expired = pending && Date.parse(row.expiresAt) <= Date.now();
+        const status = expired ? 'Expired' : row.status;
+        const money = cents => new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP'}).format(cents/100);
+        card.append(element('strong','','Pet Grooming - '+status),element('p','',row.id),element('p','',row.date));
+        for (const [i,pet] of row.pets.entries()) {
+            card.append(element('p','',pet.name+' | '+pet.service+' | '+(row.slots || [row.time])[i]+' | '+money(pet.subtotal)));
+        }
+        card.append(element('p','','Total: '+money(row.total)),element('p','','Required down payment: '+money(row.downPayment)),element('p','','Balance after down payment: '+money(row.remaining)));
+        const details = document.createElement('details');
+        details.append(element('summary','','View Details'),element('p','','Payment method: '+row.paymentMethod.toUpperCase()),element('p','','Payment status: '+row.paymentStatus),element('p','','Transaction reference: '+(row.transactionReference || 'Not provided')),element('p','','Recorded payment: '+money(row.amountPaid)));
+        if (row.rejectionReason) details.append(element('p','','Rejection reason: '+row.rejectionReason));
+        if (row.cancellationReason) details.append(element('p','','Cancellation reason: '+row.cancellationReason));
+        for (const pet of row.pets) if (pet.instructions) details.append(element('p','',pet.name+' instructions: '+pet.instructions));
+        card.append(details);
+        if (row.developmentTest) card.append(element('p','portal-help','Test only. No actual money collected.'));
+        if (pending && !expired) {
+            const clock = element('p','portal-help'); card.append(clock);
+            const tick = () => { const seconds = Math.max(0,Math.ceil((Date.parse(row.expiresAt)-Date.now())/1000)); clock.textContent = seconds ? 'Reservation hold: '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0') : 'Hold expired. Refresh to update status.'; return seconds; };
+            tick(); const timer = setInterval(()=>{if(!card.isConnected || !tick()) clearInterval(timer);},1000);
+        }
+        if (row.developmentTest && !expired && (pending || ['Test Confirmed','Payment Rejected'].includes(row.status))) {
+            const cancel = portalButton('Cancel Reservation', async () => {
+                const reason = await remsCancellationDialog(row);
+                if (!reason || !reason.trim()) return;
+                cancel.disabled = true;
+                try { const result = await request('customer_grooming_test',{quotation:{operation:'cancel',reference:row.id,reason:reason.trim()}}); acceptPortal(result.portal); showPortalPage('history'); }
+                catch(error) { alert(error.message); cancel.disabled=false; }
+            }); card.append(cancel);
+        }
+        if (row.developmentTest && row.status === 'Payment Rejected' && Date.parse(row.expiresAt)>Date.now()) {
+            card.append(portalButton('Resubmit Test Proof', () => remsResubmitDialog(row)));
+        }
+        appointments.append(card);
+    }
     for (const order of [...data.orders].reverse()) {
         const card = element('div', 'portal-history-row');
         card.append(element('strong', '', order.id + ' · ' + order.status), element('p', '', portalDate.format(new Date(order.created)) + ' · ' + formatMoney(order.total)),
@@ -2165,9 +2322,8 @@ function registeredPetCard(pet) {
         ['Species', pet.species],
         ['Breed', pet.breed],
         ['Marking', pet.marking],
-        ['Owner Email', pet.notificationMethod === 'sms' ? '' : pet.ownerEmail],
-        ['Owner Mobile', pet.notificationMethod === 'sms' ? pet.ownerPhone : ''],
-        ['Notifications', (pet.notificationMethod === 'sms' ? 'SMS' : 'Email') + (pet.notificationVerified ? ' (verified)' : ' (verification pending)')]
+        ['Weight', pet.weightKg != null ? pet.weightKg + ' kg (estimated)' : 'Not specified'],
+        ['Size', pet.size || 'Not specified']
     ]) {
         if (value) details.append(element('p', '', label + ': ' + value));
     }
@@ -2177,55 +2333,101 @@ function registeredPetCard(pet) {
 }
 
 // Displays saved pets for the signed-in customer and an empty state when none exist.
+let currentPetPage = 1;
+const petsPerPage = 5;
+
 function renderRegisteredPets() {
     const list = getPortal('#portal-registered-pets');
-    list.replaceChildren(...data.pets.map(pet => {
-        const card = registeredPetCard(pet);
-        if (pet.notificationMethod === 'sms' && !pet.notificationVerified && pet.ownerPhone) {
-            card.append(portalButton('Send SMS code', async () => {
-                if (saving || emailOtpBusy) return;
-                emailOtpBusy = true;
-                try { const result = await request('customer_sms_otp', {contact: {phone: pet.ownerPhone}}); notice(result.notice); }
-                catch (error) { notice(error.message, true); } finally { emailOtpBusy = false; }
-            }));
-            card.append(portalButton('Verify saved mobile', async () => {
-                if (saving || emailOtpBusy) return;
-                const code = window.prompt('Enter the 6-digit SMS code:');
-                if (code === null) return;
-                if (!/^[0-9]{6}$/.test(code.trim())) { notice('Enter a valid 6-digit code.', true); return; }
-                await savePortal('customer_verify_pet_sms', {contact: {pet: pet.name, code: code.trim()}}, () => {}, 'pets');
-            }));
-        }
-        if (pet.notificationMethod !== 'sms' && !pet.notificationVerified && /^[^\s@]+@gmail\.com$/i.test(pet.ownerEmail || '')) {
-            card.append(portalButton('Send email code', async () => {
-                if (saving || emailOtpBusy) return;
-                emailOtpBusy = true;
-                try {
-                    const sent = await request('customer_email_otp', {contact: {email: pet.ownerEmail}});
-                    notice(sent.notice);
-                } catch (error) { notice(error.message, true); }
-                finally { emailOtpBusy = false; }
-            }));
-            card.append(portalButton('Verify saved email', async () => {
-                if (saving || emailOtpBusy) return;
-                const code = window.prompt('Enter the 6-digit code sent to your saved Gmail:');
-                if (code === null) return;
-                if (!/^[0-9]{6}$/.test(code.trim())) { notice('Enter a valid 6-digit code.', true); return; }
-                await savePortal('customer_verify_pet_email', {contact: {pet: pet.name, code: code.trim()}}, () => {}, 'pets');
-            }));
-        }
-        return card;
-    }));
-    if (!data.pets.length) list.append(element('p', 'portal-help', 'No pets registered yet.'));
+    const totalPages = Math.max(1, Math.ceil(data.pets.length / petsPerPage));
+    currentPetPage = Math.max(1, Math.min(currentPetPage, totalPages));
+
+    const start = (currentPetPage - 1) * petsPerPage;
+    const visiblePets = data.pets.slice(start, start + petsPerPage);
+
+    list.replaceChildren(...visiblePets.map(remsModernPetCard));
+    if (!data.pets.length) {
+        list.append(element('p', 'portal-help', 'No pets registered yet.'));
+    }
+
+    renderPetPagination();
 }
 
 // Shows the selected pet’s saved details and avoids reannouncing an unchanged card during polling.
+function renderPetPagination() {
+    const container = getPortal('#portal-pet-pagination');
+    if (!container) return;
+
+    container.replaceChildren();
+
+    const total = data.pets.length;
+    const totalPages = Math.max(1, Math.ceil(total / petsPerPage));
+
+    container.hidden = total === 0;
+    if (!total) return;
+
+    const first = (currentPetPage - 1) * petsPerPage + 1;
+    const last = Math.min(currentPetPage * petsPerPage, total);
+
+    const summary = element(
+        'p',
+        'portal-pet-page-summary',
+        `Showing ${first}-${last} of ${total} pets`
+    );
+
+    const controls = element('div', 'portal-pet-page-controls');
+
+    const goToPage = page => {
+        currentPetPage = page;
+        renderRegisteredPets();
+    };
+
+    const previous = portalButton(
+        'Previous',
+        () => goToPage(currentPetPage - 1),
+        'filter'
+    );
+
+    previous.disabled = currentPetPage === 1; previous.textContent = String.fromCharCode(8249); previous.setAttribute('aria-label', 'Previous page');
+    controls.append(previous);
+
+    const startPage = Math.max(1, currentPetPage - 2);
+    const endPage = Math.min(totalPages, currentPetPage + 2);
+
+    for (let page = startPage; page <= endPage; page++) {
+        const button = portalButton(
+            String(page),
+            () => goToPage(page),
+            'filter'
+        );
+
+        if (page === currentPetPage) {
+            button.classList.add('is-active');
+            button.setAttribute('aria-current', 'page');
+        }
+
+        controls.append(button);
+    }
+
+    const next = portalButton(
+        'Next',
+        () => goToPage(currentPetPage + 1),
+        'filter'
+    );
+
+    next.disabled = currentPetPage === totalPages; next.textContent = String.fromCharCode(8250); next.setAttribute('aria-label', 'Next page');
+    controls.append(next);
+
+    container.append(summary);
+
+    container.append(controls);
+}
+
 function renderBookingPetDetails() {
     const pet = data.pets.find(item => item.name === bookingForm.elements.pet.value);
     const details = getPortal('#booking-pet-details');
     details.hidden = !pet;
     if (pet === displayedBookingPet || (pet && displayedBookingPet &&
-        ['name', 'species', 'breed', 'marking', 'photo', 'ownerEmail', 'ownerPhone', 'notificationMethod', 'notificationVerified'].every(key => pet[key] === displayedBookingPet[key]))) return;
+        ['name', 'species', 'breed', 'marking', 'photo', 'size'].every(key => pet[key] === displayedBookingPet[key]))) return;
     displayedBookingPet = pet;
     details.replaceChildren(...(pet ? [registeredPetCard(pet)] : []));
 }
@@ -2293,6 +2495,8 @@ function renderPortal() {
 
     renderNotifications();
     const bookingPaused = data.pausedModules.includes('booking');
+    getPortal('#portal-home').hidden = activePage !== 'home';
+    if (activePage === 'home') renderRemsHome();
     getPortal('#portal-shop').hidden = activePage !== 'shop';
     getPortal('#portal-pet-management').hidden = activePage !== 'pets';
     getPortal('#portal-history').hidden = activePage !== 'history';
@@ -2314,8 +2518,8 @@ async function refreshPortal() {
     if (loading || saving || markingNotifications || editingQuantity()) return;
     loading = true;
     try {
-        const result = await request('customer_read', { includePetPhotos: activePage === 'pets' || activePage === 'booking' });
-        if (editingQuantity()) return;
+        const result = await request('customer_read', { includePetPhotos: activePage === 'home' || activePage === 'pets' || activePage === 'booking' });
+        if (saving || editingQuantity()) return;
         acceptPortal(result.portal);
         renderPortal();
     } catch (error) {
@@ -2502,87 +2706,25 @@ bookingForm.addEventListener('submit', event => {
     });
 });
 
-// Pet registration and compact notification preference
-let emailOtpBusy = false;
-const emailOtpButton = getPortal('#pet-send-email-otp');
-emailOtpButton.addEventListener('click', async () => {
-    if (emailOtpBusy || saving) return;
-    const sms = petForm.elements.notification_method.value === 'sms';
-    const email = petForm.elements.owner_email.value.trim();
-    const phone = petForm.elements.owner_phone.value.replace(/[\s-]+/g, '');
-    if (sms ? !/^(?:\+63|63|0)?9[0-9]{9}$/.test(phone) : !/^[^\s@]+@gmail\.com$/i.test(email)) { notice(sms ? 'Enter a valid Philippine mobile number.' : 'Please enter a valid Gmail address.', true); return; }
-    emailOtpBusy = true;
-    emailOtpButton.disabled = true;
-    petForm.elements.email_otp.value = '';
-    try {
-        const result = await request(sms ? 'customer_sms_otp' : 'customer_email_otp', {contact: sms ? {phone} : {email}});
-        notice(result.notice);
-        petForm.elements.email_otp.focus();
-    } catch (error) { notice(error.message, true); }
-    finally { emailOtpBusy = false; emailOtpButton.disabled = false; }
-});
-petForm.elements.owner_email.addEventListener('input', () => { petForm.elements.email_otp.value = ''; });
-petForm.elements.owner_phone.addEventListener('input', () => { petForm.elements.email_otp.value = ''; });
-function syncPetNotificationFields() {
-    const sms = petForm.elements.notification_method.value === 'sms';
-    const email = petForm.elements.owner_email;
-    const phone = petForm.elements.owner_phone;
-    getPortal('#pet-email-field').hidden = sms;
-    getPortal('#pet-sms-field').hidden = !sms;
-    email.disabled = sms;
-    email.required = !sms;
-    phone.disabled = !sms;
-    phone.required = sms;
-    getPortal('#pet-email-otp').hidden = false;
-    petForm.elements.email_otp.disabled = false;
-    petForm.elements.email_otp.required = true;
-    getPortal('#pet-code-label').textContent = sms ? 'SMS verification code' : 'Email verification code';
-    getPortal('#pet-contact-help').textContent = sms ? 'Verify your mobile number before registering your pet.' : 'Verify your Gmail before registering your pet.';
-}
-petForm.addEventListener('change', event => {
-    if (event.target.name === 'notification_method') { petForm.elements.email_otp.value = ''; syncPetNotificationFields(); }
-});
-petForm.addEventListener('reset', () => queueMicrotask(syncPetNotificationFields));
-syncPetNotificationFields();
-
+let remsEditingPet = null;
+// Pet registration uses the registered account email on the server.
 petForm.addEventListener('submit', async event => {
     event.preventDefault();
     const button = petForm.querySelector('button[type="submit"]');
-    if (button.disabled || saving || emailOtpBusy) return;
+    if (button.disabled || saving) return;
     const values = new FormData(petForm);
     const [name, breed, marking] = ['name', 'breed', 'marking'].map(key => String(values.get(key) ?? '').trim());
-    const notificationMethod = values.get('notification_method');
-    const ownerEmail = String(values.get('owner_email') ?? '').trim();
-    const ownerPhone = String(values.get('owner_phone') ?? '').replace(/[\s-]+/g, '');
-    if (!name || !breed || !marking) {
-        notice('Enter a pet name, breed, and marking.', true);
-        return;
-    }
-    if (!['email', 'sms'].includes(notificationMethod)) {
-        notice('Choose Email or SMS.', true);
-        return;
-    }
-    if (notificationMethod === 'email' && !/^[^\s@]+@gmail\.com$/i.test(ownerEmail)) {
-        notice('Please enter a valid Gmail address.', true);
-        return;
-    }
-    if (notificationMethod === 'sms' && !/^(?:\+63|63|0)?9[0-9]{9}$/.test(ownerPhone)) {
-        notice('Enter a valid Philippine mobile number.', true);
-        return;
+    const size = remsCalculatePetSize(values.get('species'), Number(values.get('weight_kg')));
+    if (!name || !breed || !marking || !size) {
+        notice('Complete all pet details and choose a size.', true); return;
     }
     button.disabled = true;
     notice('');
     try {
-        const photo = await prepareRecordPhoto(values.get('photo'));
-        await savePortal('customer_register_pet', {
-            pet: {name, species: values.get('species'), breed, marking, photo,
-                notificationMethod, ownerEmail, ownerPhone, emailOtp: String(values.get('email_otp') ?? '').trim()}
-        }, () => { petForm.reset(); syncPetNotificationFields(); }, 'pets');
-    } catch (error) {
-        notice(error.message || 'Choose a readable picture of your pet.', true);
-    } finally {
-        button.disabled = false;
-    }
+        const photo = remsEditingPet && !values.get('photo')?.size ? '' : await prepareRecordPhoto(values.get('photo'));
+        await savePortal('customer_register_pet', {pet: {editName: remsEditingPet?.name ?? null, name, species: values.get('species'), breed, marking, size, weightKg: Number(values.get("weight_kg")), birthday: values.get("unknown_birthday") ? null : values.get("birthday"), estimatedAgeMonths: values.get("unknown_birthday") ? Number(values.get("estimated_age")) : null, gender: values.get("gender"), photo}}, () => petForm.reset(), 'pets');
+    } catch (error) { notice(error.message || 'Choose a readable picture of your pet.', true); }
+    finally { button.disabled = false; }
 });
 
 // Load customer data
@@ -2597,3 +2739,3918 @@ setInterval(() => {
 document.addEventListener('visibilitychange', () => {
     if (!document.hidden) refreshPortal();
 });
+
+
+
+
+
+// REMS customer account and profile interaction.
+(() => {
+    const menu = document.querySelector('#portal-account-menu');
+    const dialog = document.querySelector('#portal-profile-dialog');
+    const notifications = document.querySelector('#portal-notifications');
+
+    if (!menu || !dialog) return;
+
+    const openProfile = document.querySelector('#portal-open-profile');
+
+    openProfile.addEventListener('click', () => {
+        menu.open = false;
+        if (!dialog.open) dialog.showModal();
+    });
+
+    document.querySelector('#portal-profile-close')
+        .addEventListener('click', () => dialog.close());
+
+    document.querySelector('#portal-profile-done')
+        .addEventListener('click', () => dialog.close());
+
+    document.addEventListener('click', event => {
+        if (!menu.contains(event.target)) {
+            menu.open = false;
+        }
+    });
+
+    menu.addEventListener('toggle', () => {
+        if (menu.open && notifications) {
+            notifications.open = false;
+        }
+    });
+
+    notifications?.addEventListener('toggle', () => {
+        if (notifications.open) menu.open = false;
+    });
+
+    menu.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+            menu.open = false;
+            menu.querySelector('summary').focus();
+        }
+    });
+
+    dialog.addEventListener('close', () => {
+        menu.querySelector('summary').focus();
+    });
+})();
+
+// REMS editable customer profile.
+(() => {
+    const dialog = document.querySelector('#portal-profile-dialog');
+    const form = document.querySelector('#portal-profile-edit-form');
+    const edit = document.querySelector('#portal-profile-edit');
+    const read = document.querySelector('#portal-profile-read');
+    const cancel = document.querySelector('#portal-profile-cancel');
+    const save = document.querySelector('#portal-profile-save');
+    const message = document.querySelector('#portal-profile-message');
+
+    if (!dialog || !form || !edit || !read) return;
+
+    let saving = false;
+
+    function showMessage(text, type) {
+        message.textContent = text;
+        message.className = type;
+        message.hidden = false;
+    }
+
+    function setEditing(editing) {
+        read.hidden = editing;
+        form.hidden = !editing;
+        edit.hidden = editing;
+    }
+
+    edit.addEventListener('click', () => {
+        form.reset();
+        message.hidden = true;
+        setEditing(true);
+        form.elements.first_name.focus();
+    });
+
+    cancel.addEventListener('click', () => {
+        if (saving) return;
+
+        form.reset();
+        message.hidden = true;
+        setEditing(false);
+        edit.focus();
+    });
+
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+
+        if (saving || !form.reportValidity()) return;
+
+        saving = true;
+        save.disabled = true;
+        cancel.disabled = true;
+        save.textContent = 'Saving...';
+        message.hidden = true;
+
+        try {
+            const response = await fetch(location.pathname, {
+                method: 'POST',
+                body: new FormData(form)
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    result.message || 'Unable to update profile.'
+                );
+            }
+
+            const profile = result.profile;
+
+            for (const field of form.querySelectorAll('[data-profile-field]')) {
+                const key = field.dataset.profileField;
+                const value = profile[key] ?? '';
+
+                field.value = value;
+                field.defaultValue = value;
+
+                const output = read.querySelector(
+                    `[data-profile-value="${key}"]`
+                );
+
+                if (output) {
+                    output.textContent = value || 'Not provided';
+                }
+            }
+
+            for (const id of [
+                'portal-profile-display-name',
+                'portal-account-display-name'
+            ]) {
+                const element = document.getElementById(id);
+
+                if (element) {
+                    element.textContent = profile.name;
+                }
+            }
+
+            setEditing(false);
+
+            showMessage(
+                'Your profile has been updated successfully.',
+                'success'
+            );
+
+        } catch (error) {
+            showMessage(
+                error.message || 'Unable to save changes.',
+                'error'
+            );
+
+        } finally {
+            saving = false;
+            save.disabled = false;
+            cancel.disabled = false;
+            save.textContent = 'Save Changes';
+        }
+    });
+
+    dialog.addEventListener('cancel', event => {
+        if (saving) event.preventDefault();
+    });
+
+    dialog.addEventListener('close', () => {
+        form.reset();
+        setEditing(false);
+        message.hidden = true;
+    });
+})();
+
+
+/* REMS Customer Home Dashboard */
+
+function renderRemsHome() {
+
+    const pets = Array.isArray(data.pets)
+        ? data.pets
+        : [];
+
+    const appointments = data.appointments ?? data.bookings;
+
+    const orders = data.orders;
+
+    getPortal('#home-pet-count').textContent =
+        Array.isArray(data.pets)
+            ? pets.length
+            : '--';
+
+    getPortal('#home-appointment-count').textContent =
+        Array.isArray(appointments)
+            ? appointments.length
+            : '--';
+
+    getPortal('#home-order-count').textContent =
+        Array.isArray(orders)
+            ? orders.length
+            : '--';
+
+    const list = getPortal('#home-pet-list');
+
+    list.replaceChildren();
+
+    for (const pet of pets.slice(0, 4)) {
+
+        const card = element(
+            'article',
+            'rems-home-pet'
+        );
+
+        const picture = element(
+            'div',
+            'rems-home-pet-picture'
+        );
+
+        if (
+            typeof pet.photo === 'string' &&
+            /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(pet.photo)
+        ) {
+
+            const image = document.createElement('img');
+
+            image.src = pet.photo;
+
+            image.alt = pet.name || 'Registered pet';
+
+            picture.append(image);
+
+        } else {
+
+            picture.textContent =
+                (pet.name || 'Pet').charAt(0).toUpperCase();
+
+        }
+
+        card.append(
+            picture,
+
+            element(
+                'strong',
+                '',
+                pet.name || 'Registered pet'
+            ),
+
+            element(
+                'span',
+                '',
+                pet.breed || pet.species || ''
+            ),
+
+            element(
+                'small',
+                '',
+                pet.size || 'Size not specified'
+            )
+        );
+
+        list.append(card);
+    }
+
+    const add = portalButton(
+        '+ Add New Pet',
+        () => {
+
+            showPortalPage('pets');
+
+            getPortal('#portal-open-add-pet').click();
+
+        },
+        'rems-home-add-pet'
+    );
+
+    list.append(add);
+}
+
+portal.addEventListener('click', event => {
+
+    const button = event.target.closest(
+        '[data-home-target]'
+    );
+
+    if (!button) return;
+
+    showPortalPage(button.dataset.homeTarget);
+
+    window.scrollTo({
+        top: 0,
+        behavior: 'smooth'
+    });
+
+});
+
+/* End REMS Customer Home Dashboard */
+
+
+
+/* REMS Pet Management Modal */
+
+(() => {
+
+    const dialog = document.getElementById(
+        'portal-add-pet-dialog'
+    );
+
+    const form = document.getElementById(
+        'portal-pet-form'
+    );
+
+    if (!dialog || !form) return;
+
+    const openButton = document.getElementById(
+        'portal-open-add-pet'
+    );
+
+    const closeButton = document.getElementById(
+        'portal-close-add-pet'
+    );
+
+    openButton.addEventListener('click', () => {
+        if (!dialog.open) dialog.showModal();
+    });
+
+    closeButton.addEventListener('click', () => {
+        dialog.close();
+    });
+
+    const breeds = {
+
+        Dog: [
+            'Aspin',
+            'Beagle',
+            'Chihuahua',
+            'Chow Chow',
+            'Dachshund',
+            'Doberman',
+            'French Bulldog',
+            'German Shepherd',
+            'Golden Retriever',
+            'Jack Russell Terrier',
+            'Labrador Retriever',
+            'Maltese',
+            'Pomeranian',
+            'Poodle',
+            'Pug',
+            'Rottweiler',
+            'Shih Tzu',
+            'Siberian Husky',
+            'Yorkshire Terrier',
+            'Mixed Breed'
+        ],
+
+        Cat: [
+            'Puspin',
+            'American Shorthair',
+            'British Shorthair',
+            'Bengal',
+            'Maine Coon',
+            'Persian',
+            'Ragdoll',
+            'Russian Blue',
+            'Scottish Fold',
+            'Siamese',
+            'Sphynx',
+            'Mixed Breed'
+        ],
+
+        Bird: [
+            'Budgerigar',
+            'Canary',
+            'Cockatiel',
+            'Cockatoo',
+            'Finch',
+            'Lovebird',
+            'Parrot',
+            'Parakeet'
+        ],
+
+        Rabbit: [
+            'Dutch',
+            'Holland Lop',
+            'Lionhead',
+            'Mini Rex',
+            'Netherland Dwarf',
+            'New Zealand',
+            'Mixed Breed'
+        ]
+    };
+
+    const species = form.elements.namedItem('species');
+
+    const breed = form.elements.namedItem('breed');
+
+    const breedOptions = document.getElementById(
+        'portal-breed-options'
+    );
+
+    function updateBreeds() {
+
+        breedOptions.replaceChildren();
+
+        for (const name of breeds[species.value] || []) {
+
+            const option = document.createElement('option');
+
+            option.value = name;
+
+            breedOptions.append(option);
+        }
+    }
+
+    species.addEventListener('change', () => {
+
+        breed.value = '';
+
+        updateBreeds();
+    });
+
+    updateBreeds();
+
+    // Pet photo preview
+
+    const photoInput = form.elements.namedItem('photo');
+
+    const preview = document.getElementById(
+        'portal-new-pet-preview'
+    );
+
+    const placeholder = document.getElementById(
+        'portal-pet-photo-placeholder'
+    );
+
+    let previewUrl = null;
+
+    function clearPreview() {
+
+        if (previewUrl) {
+            URL.revokeObjectURL(previewUrl);
+            previewUrl = null;
+        }
+
+        preview.removeAttribute('src');
+
+        preview.hidden = true;
+
+        placeholder.hidden = false;
+    }
+
+    photoInput.addEventListener('change', () => {
+
+        clearPreview();
+
+        const file = photoInput.files[0];
+
+        if (!file || !file.type.startsWith('image/')) {
+            return;
+        }
+
+        previewUrl = URL.createObjectURL(file);
+
+        preview.src = previewUrl;
+
+        preview.hidden = false;
+
+        placeholder.hidden = true;
+    });
+
+    const weight = form.elements.weight_kg;
+    const birthday = form.elements.birthday;
+    const unknown = form.elements.unknown_birthday;
+    const estimated = form.elements.estimated_age;
+    const age = form.elements.age_display;
+    function updateFields() {
+        form.elements.size.value = remsCalculatePetSize(species.value, Number(weight.value));
+        birthday.disabled = unknown.checked;
+        birthday.required = !unknown.checked;
+        estimated.hidden = !unknown.checked;
+        estimated.disabled = !unknown.checked;
+        estimated.required = unknown.checked;
+        age.hidden = unknown.checked;
+        age.value = remsPetAge(birthday.value);
+    }
+    form.addEventListener('input', updateFields);
+    form.addEventListener('change', updateFields);
+    form.addEventListener('reset', () => queueMicrotask(updateFields));
+    document.getElementById('rems-cancel-pet').addEventListener('click', () => dialog.close());
+    const speciesWrap = species.closest('.rems-species-choice');
+    const speciesTrigger = speciesWrap.querySelector('.rems-species-trigger');
+    const speciesList = speciesWrap.querySelector('.rems-combo-list');
+    const menus = [];
+    function closeMenus(except) { for (const menu of menus) if (menu !== except) menu(); }
+    function closeSpecies() { speciesList.hidden = true; speciesTrigger.setAttribute('aria-expanded','false'); }
+    menus.push(closeSpecies);
+    function syncSpecies() { speciesTrigger.textContent = species.value || 'Choose a species'; }
+    for (const option of species.options) {
+        if (!option.value) continue;
+        const item = document.createElement('button'); item.type = 'button'; item.textContent = option.textContent;
+        item.addEventListener('click', () => { species.value = option.value; species.dispatchEvent(new Event('change',{bubbles:true})); syncSpecies(); speciesTrigger.focus(); closeSpecies(); });
+        speciesList.append(item);
+    }
+    speciesTrigger.addEventListener('click', () => { if (!speciesList.hidden) return closeSpecies(); closeMenus(closeSpecies); speciesList.hidden = false; speciesTrigger.setAttribute('aria-expanded','true'); });
+    species.addEventListener('invalid', e => { e.preventDefault(); speciesTrigger.focus(); speciesTrigger.click(); });
+    species.addEventListener('change', syncSpecies);
+    speciesWrap.addEventListener('focusout', e => { if (!speciesWrap.contains(e.relatedTarget)) closeSpecies(); });
+    speciesWrap.addEventListener('keydown', e => { if (e.key === 'Escape' && !speciesList.hidden) { e.preventDefault(); e.stopPropagation(); speciesTrigger.focus(); closeSpecies(); } });
+    form.addEventListener('reset', () => { closeSpecies(); queueMicrotask(syncSpecies); });
+    const genderSelect = form.elements.namedItem('gender');
+    const genderWrap = genderSelect.closest('.rems-species-choice');
+    const genderTrigger = genderWrap.querySelector('.rems-species-trigger');
+    const genderList = genderWrap.querySelector('.rems-combo-list');
+    function closeGender() { genderList.hidden = true; genderTrigger.setAttribute('aria-expanded','false'); }
+    function syncGender() { genderTrigger.textContent = genderSelect.value || 'Select gender'; }
+    function openGender() { closeMenus(closeGender); genderList.hidden = false; genderTrigger.setAttribute('aria-expanded','true'); }
+    menus.push(closeGender);
+    for (const option of genderSelect.options) {
+        if (!option.value) continue;
+        const item = document.createElement('button');
+        item.type = 'button'; item.textContent = option.textContent;
+        item.addEventListener('click', () => {
+            genderSelect.value = option.value;
+            genderSelect.dispatchEvent(new Event('change', {bubbles:true}));
+            syncGender(); genderTrigger.focus(); closeGender();
+        });
+        genderList.append(item);
+    }
+    genderTrigger.addEventListener('click', () => genderList.hidden ? openGender() : closeGender());
+    genderSelect.addEventListener('change', syncGender);
+    genderSelect.addEventListener('invalid', e => { e.preventDefault(); genderTrigger.focus(); openGender(); });
+    genderWrap.addEventListener('focusout', e => { if (!genderWrap.contains(e.relatedTarget)) closeGender(); });
+    genderWrap.addEventListener('keydown', e => { if (e.key === 'Escape' && !genderList.hidden) { e.preventDefault(); e.stopPropagation(); genderTrigger.focus(); closeGender(); } });
+    form.addEventListener('reset', () => { closeGender(); queueMicrotask(syncGender); });
+    syncGender();
+    function combo(input, choices) {
+        const wrap = input.closest('.rems-combo');
+        const toggle = wrap.querySelector('button');
+        const list = wrap.querySelector('.rems-combo-list');
+        function close() { list.hidden = true; toggle.setAttribute('aria-expanded', 'false'); }
+        menus.push(close);
+        function show(filter) {
+            closeMenus(close);
+            list.replaceChildren();
+            const values = choices().filter(v => !filter || String(v).toLowerCase().includes(input.value.toLowerCase()));
+            for (const value of values) {
+                const item = document.createElement('button'); item.type = 'button'; item.textContent = String(value) + (input === weight ? ' kg' : '');
+                item.addEventListener('pointerdown', e => e.preventDefault());
+                item.addEventListener('click', () => { input.value = value; input.dispatchEvent(new Event('input', {bubbles:true})); input.focus(); close(); });
+                list.append(item);
+            }
+            if (!values.length && input === breed) { const hint = document.createElement('div'); hint.className = 'rems-combo-hint'; hint.textContent = species.value ? 'Type your own breed' : 'Choose a species first'; list.append(hint); }
+            list.hidden = !list.childElementCount; toggle.setAttribute('aria-expanded', String(!list.hidden));
+        }
+        toggle.addEventListener('click', () => list.hidden ? show(false) : close());
+        input.addEventListener('input', () => show(true));
+        input.addEventListener('click', () => show(false));
+        wrap.addEventListener('focusout', e => { if (!wrap.contains(e.relatedTarget)) close(); });
+        wrap.addEventListener('keydown', e => { if (e.key === 'Escape' && !list.hidden) { e.preventDefault(); e.stopPropagation(); input.focus(); close(); } });
+        form.addEventListener('reset', close);
+        species.addEventListener('change', close);
+    }
+    combo(breed, () => breeds[species.value] || []);
+    combo(weight, () => [...Array.from({length:50}, (_,i)=>i+1), ...Array.from({length:20}, (_,i)=>55+i*5)]);
+    dialog.addEventListener('click', e => { if (!e.target.closest('.rems-combo, .rems-species-choice')) closeMenus(); });
+    dialog.addEventListener('close', () => closeMenus());
+    updateFields();
+
+    // Existing successful registration resets the form.
+
+    form.addEventListener('reset', () => {
+
+        clearPreview();
+
+        if (dialog.open) dialog.close();
+
+        queueMicrotask(updateBreeds);
+    });
+
+})();
+
+/* End REMS Pet Management Modal */
+
+
+/* REMS Modern Pet Profile Cards */
+
+function remsPetWeight(pet) {
+
+    const weight = Number(pet.weightKg);
+
+    return Number.isFinite(weight) && weight > 0
+        ? weight + ' kg'
+        : 'Not specified';
+}
+
+function remsPetAvatar(pet) {
+
+    const avatar = element('div', 'rems-pet-avatar');
+
+    if (
+        typeof pet.photo === 'string' &&
+        /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(pet.photo)
+    ) {
+        const image = document.createElement('img');
+
+        image.src = pet.photo;
+        image.alt = 'Photo of ' + pet.name;
+
+        avatar.append(image);
+
+    } else {
+
+        avatar.textContent =
+            (pet.name || 'Pet').charAt(0).toUpperCase();
+    }
+
+    return avatar;
+}
+
+function remsPetInfoRow(label, value) {
+
+    const row = element('div', 'rems-pet-info-row');
+
+    row.append(
+        element('span', 'rems-pet-info-label', label),
+        element('strong', 'rems-pet-info-value',
+            value || 'Not specified')
+    );
+
+    return row;
+}
+
+function remsModernPetCard(pet) {
+
+    const card = element('article', 'rems-modern-pet-card');
+
+    const header = element('div', 'rems-pet-card-header');
+
+    const identity = element('div', 'rems-pet-identity');
+
+    identity.append(
+
+        element('h3', 'rems-pet-name', pet.name),
+
+        element(
+            'p',
+            'rems-pet-breed',
+            [pet.species, pet.breed].filter(Boolean).join(' \u00B7 ')
+        ),
+
+        element(
+            'span',
+            'rems-pet-size-label',
+            pet.size || 'Size not specified'
+        )
+    );
+
+    header.append(
+        remsPetAvatar(pet),
+        identity
+    );
+
+    const information = element(
+        'div',
+        'rems-pet-information'
+    );
+
+    information.append(
+
+        remsPetInfoRow(
+            'Weight',
+            remsPetWeight(pet)
+        ),
+
+        remsPetInfoRow(
+            'Marking',
+            pet.marking
+        )
+    );
+
+    const viewButton = portalButton(
+        'View Profile',
+        () => remsOpenPetProfile(pet),
+        'rems-view-pet-button'
+    );
+
+    card.append(
+        header,
+        information,
+        viewButton
+    );
+
+    return card;
+}
+
+/* Read-only pet profile modal */
+
+function remsOpenPetProfile(pet) {
+
+    const previous = document.getElementById(
+        'rems-pet-profile-dialog'
+    );
+
+    if (previous) previous.remove();
+
+    const dialog = element(
+        'dialog',
+        'rems-pet-profile-dialog'
+    );
+
+    dialog.id = 'rems-pet-profile-dialog';
+
+    dialog.setAttribute(
+        'aria-labelledby',
+        'rems-pet-profile-title'
+    );
+
+    const content = element(
+        'div',
+        'rems-pet-profile-content'
+    );
+
+    const heading = element(
+        'div',
+        'rems-pet-profile-heading'
+    );
+
+    const title = element('h2', '', 'Pet Profile');
+
+    title.id = 'rems-pet-profile-title';
+
+    const close = portalButton(
+        '\u00D7',
+        () => dialog.close(),
+        'rems-pet-modal-close'
+    );
+
+    close.setAttribute('aria-label', 'Close pet profile');
+
+    heading.append(title, close);
+
+    const identity = element(
+        'div',
+        'rems-profile-pet-identity'
+    );
+
+    identity.append(
+
+        remsPetAvatar(pet),
+
+        element('h2', '', pet.name),
+
+        element(
+            'p',
+            '',
+            [pet.species, pet.breed]
+                .filter(Boolean)
+                .join(' \u00B7 ')
+        )
+    );
+
+    const information = element(
+        'div',
+        'rems-profile-pet-information'
+    );
+
+    information.append(
+
+        remsPetInfoRow('Pet name', pet.name),
+
+        remsPetInfoRow('Species', pet.species),
+
+        remsPetInfoRow('Breed', pet.breed),
+
+        remsPetInfoRow('Marking', pet.marking),
+
+        remsPetInfoRow('Weight', remsPetWeight(pet)),
+
+        remsPetInfoRow('Size', pet.size),
+        remsPetInfoRow('Gender', pet.gender),
+        remsPetInfoRow('Birthday', pet.birthday),
+        remsPetInfoRow('Age', remsPetAge(pet.birthday, pet.estimatedAgeMonths ?? null, pet.ageReferenceDate))
+    );
+
+    const done = portalButton(
+        'Done',
+        () => dialog.close(),
+        'primary rems-profile-done'
+    );
+
+    const edit = portalButton('Edit Profile', () => {
+        dialog.close();
+        remsEditPet(pet);
+    }, 'primary rems-profile-done');
+    content.append(heading, identity, information, edit, done);
+
+    dialog.append(content);
+
+    dialog.addEventListener('close', () => {
+        dialog.remove();
+    });
+
+    portal.append(dialog);
+
+    dialog.showModal();
+}
+
+function remsEditPet(pet) {
+    const dialog = document.getElementById('portal-add-pet-dialog');
+    const form = document.getElementById('portal-pet-form');
+    const f = form.elements;
+    remsEditingPet = pet;
+    f.name.value = pet.name;
+    f.name.readOnly = true;
+    f.name.title = 'Contact the shop to change the pet name.';
+    f.species.value = pet.species;
+    f.species.dispatchEvent(new Event('change', {bubbles:true}));
+    f.breed.value = pet.breed || '';
+    f.marking.value = pet.marking || '';
+    f.gender.value = pet.gender || '';
+    f.gender.dispatchEvent(new Event('change', {bubbles:true}));
+    f.weight_kg.value = pet.weightKg ?? '';
+    f.birthday.value = pet.birthday || '';
+    f.unknown_birthday.checked = !pet.birthday && pet.estimatedAgeMonths != null;
+    f.estimated_age.value = pet.estimatedAgeMonths ?? '';
+    f.photo.value = '';
+    f.photo.required = !pet.photo;
+    const preview = document.getElementById('portal-new-pet-preview');
+    const placeholder = document.getElementById('portal-pet-photo-placeholder');
+    if (pet.photo) { preview.src = pet.photo; preview.hidden = false; placeholder.hidden = true; }
+    form.dispatchEvent(new Event('change', {bubbles:true}));
+    document.getElementById('portal-add-pet-title').textContent = 'Edit Pet Profile';
+    document.getElementById('portal-register-pet').textContent = 'Save Changes';
+    dialog.showModal();
+}
+
+document.getElementById('portal-add-pet-dialog').addEventListener('close', () => {
+    if (!remsEditingPet) return;
+    remsEditingPet = null;
+    const form = document.getElementById('portal-pet-form');
+    form.elements.name.readOnly = false;
+    form.elements.name.removeAttribute('title');
+    form.elements.photo.required = true;
+    form.reset();
+    document.getElementById('portal-add-pet-title').textContent = 'Add New Pet';
+    document.getElementById('portal-register-pet').textContent = 'Register Pet';
+});
+/* End REMS Modern Pet Profile Cards */
+
+function remsCalculatePetSize(species, kg) {
+    const limits = {Dog:[5,10,25,40], Cat:[2,4,6,8], Bird:[0.05,0.1,0.5,1], Rabbit:[1,2,4,6]};
+    if (!limits[species] || !Number.isFinite(kg) || kg < 0.01 || kg > 150) return '';
+    kg = Math.round((kg + Number.EPSILON)*100)/100;
+    return ['Extra Small','Small','Medium','Large','Extra Large'][limits[species].filter(n => kg > n).length];
+}
+function remsPetAge(birthday, estimated = null, reference = null) {
+    const start = birthday || reference;
+    if (!start) return '';
+    const [y,m,d] = start.split('-').map(Number);
+    const [ty,tm,td] = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).filter(p=>['year','month','day'].includes(p.type)).reduce((a,p)=>{a[{year:0,month:1,day:2}[p.type]]=Number(p.value);return a;},[]);
+    const elapsed = (ty-y)*12+tm-m-(td<d?1:0);
+    if (!Number.isFinite(elapsed) || elapsed<0) return '';
+    const months = elapsed + (estimated ?? 0);
+    return (estimated !== null ? 'Approx. ' : '') + (months>=12 ? Math.floor(months/12)+' yr '+months%12+' mo' : months+' mo');
+}
+
+
+// REMS_GROOMING_PHASE_ONE
+// Customer grooming form only.
+
+(function () {
+    const form = bookingForm;
+    const originalPet = form.elements.pet;
+    const originalLabel = originalPet.closest('label');
+    const bookButton = getPortal('#portal-book');
+
+    if (!originalLabel) return;
+
+    const panel = document.createElement('div');
+    panel.id = 'rems-grooming-details';
+    panel.innerHTML = `
+        <div class="rems-grooming-intro">
+            Select your pets and customize their grooming services.
+        </div>
+
+        <div id="rems-grooming-pets"></div>
+
+        <button type="button"
+                class="rems-grooming-add"
+                id="rems-add-grooming-pet">
+            + Add Another Pet
+        </button>
+
+        <div class="rems-grooming-note"
+             id="rems-grooming-status"
+             role="status">
+            Complete the pet and service details first.
+        </div>
+
+        <p class="rems-grooming-preview">
+            Grooming configuration preview.
+            Reservation submission will be enabled
+            after scheduling and payment integration.
+        </p>
+    `;
+
+    originalLabel.after(panel);
+
+    const list = panel.querySelector('#rems-grooming-pets');
+    const addButton = panel.querySelector('#rems-add-grooming-pet');
+
+    function makeOptions(select, values, placeholder) {
+        select.replaceChildren(new Option(placeholder, ''));
+
+        for (const value of values) {
+            select.add(new Option(value, value));
+        }
+    }
+
+    // REMS_GROOMING_FLEXIBLE_SCHEDULE
+
+    function hasSelectedPet() {
+        return [...list.querySelectorAll('.rg-pet')]
+            .some(select => Boolean(select.value));
+    }
+
+    function resetSchedule() {
+        if (isHotelBooking()) return;
+
+        if (!hasSelectedPet()) {
+            date = '';
+            time = '';
+        } else {
+            const day = bookingDays().find(
+                item => item.date === date
+            );
+
+            if (date && !day) {
+                date = '';
+                time = '';
+            } else if (time && !day?.slots?.some(
+                slot => slot.time === time && slot.available
+            )) {
+                time = '';
+            }
+        }
+
+        numberCards();
+        renderCalendar();
+        renderSlots();
+        updateBookingSubmit();
+    }
+
+    function refreshPetOptions() {
+        const pets = Array.isArray(data?.pets) ? data.pets : [];
+        const selectors = [...list.querySelectorAll('.rg-pet')];
+
+        for (const select of selectors) {
+            const current = select.value;
+
+            const selectedElsewhere = selectors
+                .filter(other => other !== select)
+                .map(other => other.value);
+
+            select.replaceChildren(
+                new Option('Choose your pet', '')
+            );
+
+            for (const pet of pets) {
+                if (selectedElsewhere.includes(pet.name)) continue;
+
+                const label = [
+                    pet.name,
+                    pet.species,
+                    pet.size
+                ].filter(Boolean).join(' - ');
+
+                select.add(new Option(label, pet.name));
+            }
+
+            select.value = current;
+        }
+
+        addButton.disabled =
+            selectors.length >= pets.length;
+    }
+
+    function detailsComplete() {
+        const cards = [...list.querySelectorAll('.rg-card')];
+
+        return cards.length > 0 && cards.every(card => {
+            const value = name =>
+                card.querySelector('.rg-' + name).value;
+
+            const service = value('service');
+            const health = value('health');
+
+            return Boolean(
+                value('pet') &&
+                service &&
+                (!service.includes('Full Grooming') ||
+                    value('style')) &&
+                health === 'No known concerns' &&
+                card.querySelector('.rg-declaration').checked
+            );
+        });
+    }
+
+    function addPet() {
+        const card = document.createElement('section');
+        card.className = 'rg-card';
+
+        card.innerHTML = `
+            <div class="rg-heading">
+                <strong class="rg-title">Select a Pet</strong>
+                <button type="button" class="rg-remove">
+                    Remove
+                </button>
+            </div>
+
+            <label>Pet Name *
+                <select class="rg-pet"></select>
+            </label>
+
+            <div class="rg-services" hidden>
+
+                <label>Grooming Service *
+                    <select class="rg-service"></select>
+                </label>
+
+                <div class="rg-customization" hidden>
+
+                    <label class="rg-style-field" hidden>
+                        Preferred Hairstyle *
+                        <select class="rg-style">
+                            <option value="">Choose hairstyle</option>
+                            <option>Teddy Bear Cut</option>
+                            <option>Puppy Cut</option>
+                            <option>Summer Cut</option>
+                            <option>Natural Trim</option>
+                            <option>Customized Cut</option>
+                            <option>Groomer's Recommendation</option>
+                        </select>
+                    </label>
+
+                    <details class="rg-extra">
+                        <summary>Additional Services and Instructions</summary>
+
+                        <label>
+                            Requested additional services
+                            <textarea class="rg-addons"
+                                maxlength="300"
+                                placeholder="e.g. Nail trimming, ear cleaning"></textarea>
+                        </label>
+
+                        <label>Special Instructions
+                            <textarea class="rg-instructions"
+                                maxlength="500"
+                                placeholder="Tell us your grooming preferences."></textarea>
+                        </label>
+                    </details>
+
+                    <div class="rg-health">
+                        <strong>Health &amp; Safety</strong>
+
+                        <label>
+                            Does your pet have any health or safety concerns? *
+
+                            <small class="rg-help">
+                                Medication in the past 72 hours,
+                                allergies, skin conditions,
+                                fleas or ticks, pregnancy,
+                                vaccination concerns, or unusual behavior.
+                            </small>
+
+                            <select class="rg-health-answer rg-health-select">
+                                <option value="">Select answer</option>
+                                <option>No known concerns</option>
+                                <option>Yes, my pet has a concern</option>
+                                <option>I'm not sure</option>
+                            </select>
+                        </label>
+
+                        <label class="rg-concern-field" hidden>
+                            Please describe your concerns *
+                            <textarea class="rg-health-notes"
+                                maxlength="500"
+                                placeholder="Tell us what our grooming staff should know."></textarea>
+                        </label>
+
+                        <div class="rg-assessment" hidden>
+                            Staff assessment is required before
+                            scheduling and payment.
+                        </div>
+
+                        <label class="rg-check">
+                            <input type="checkbox"
+                                   class="rg-declaration">
+                            <span>
+                                I certify that the pet information
+                                and health declarations provided
+                                are accurate and complete.
+                            </span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        // Keep health container and health answer distinct.
+        card.querySelector('.rg-health').className =
+            'rg-health-section';
+
+        card.querySelector('.rg-health-select')
+            .classList.add('rg-health');
+
+        list.append(card);
+
+        const petSelect = card.querySelector('.rg-pet');
+        const serviceSelect = card.querySelector('.rg-service');
+
+        petSelect.addEventListener('change', () => {
+            const pet = data.pets.find(
+                item => item.name === petSelect.value
+            );
+
+            let services = [];
+
+            if (pet?.species === 'Dog') {
+                services = [
+                    'Dog Full Grooming',
+                    'Bath & Blow-Dry',
+                    'Dematting',
+                    'Medicated Bath & Blow-Dry'
+                ];
+            } else if (pet?.species === 'Cat') {
+                services = ['Cat Full Grooming'];
+            }
+
+            makeOptions(
+                serviceSelect,
+                services,
+                services.length
+                    ? 'Choose grooming service'
+                    : 'No configured service for this species'
+            );
+
+            card.querySelector('.rg-services').hidden = !pet;
+            card.querySelector('.rg-customization').hidden = true;
+
+            refreshPetOptions();
+        });
+
+        serviceSelect.addEventListener('change', () => {
+            card.querySelector('.rg-customization').hidden =
+                !serviceSelect.value;
+
+            card.querySelector('.rg-style-field').hidden =
+                serviceSelect.value !== 'Dog Full Grooming';
+
+            card.querySelector('.rg-style').value =
+                serviceSelect.value === 'Cat Full Grooming'
+                    ? "Groomer's Recommendation"
+                    : '';
+        });
+
+        card.querySelector('.rg-health-select')
+            .addEventListener('change', event => {
+                const needsReview = Boolean(
+                    event.target.value &&
+                    event.target.value !== 'No known concerns'
+                );
+
+                card.querySelector('.rg-concern-field').hidden =
+                    !needsReview;
+
+                card.querySelector('.rg-assessment').hidden =
+                    !needsReview;
+            });
+
+        card.querySelector('.rg-remove')
+            .addEventListener('click', () => {
+                if (list.children.length === 1) return;
+
+                card.remove();
+                refreshPetOptions();
+                numberCards();
+                resetSchedule();
+            });
+
+        card.addEventListener('change', resetSchedule);
+        card.addEventListener('input', event => {
+            if (event.target.tagName === 'TEXTAREA') {
+                resetSchedule();
+            }
+        });
+
+        refreshPetOptions();
+        numberCards();
+        resetSchedule();
+    }
+
+    function numberCards() {
+        const cards = [...list.children];
+
+        cards.forEach((card, index) => {
+            const selectedName =
+                card.querySelector('.rg-pet').value;
+
+            card.querySelector('.rg-title').textContent =
+                selectedName || 'Select a Pet';
+
+            card.querySelector('.rg-remove').hidden =
+                cards.length === 1;
+        });
+    }
+
+    addButton.addEventListener('click', addPet);
+
+    const previousCalendar = renderCalendar;
+
+    renderCalendar = function () {
+        previousCalendar();
+
+        if (isHotelBooking()) return;
+
+        if (!hasSelectedPet()) {
+            for (const button of portal.querySelectorAll(
+                '.calendar-day, #month-back, #month-next'
+            )) {
+                button.disabled = true;
+            }
+        }
+    };
+
+    const previousUpdate = updateBookingSubmit;
+
+    updateBookingSubmit = function () {
+        previousUpdate();
+
+        const hotel = isHotelBooking();
+
+        panel.hidden = hotel;
+        originalLabel.hidden = !hotel;
+
+        if (hotel) return;
+
+        bookButton.textContent = 'Review Booking';
+        bookButton.disabled = true;
+
+        const selected = hasSelectedPet();
+
+        getPortal('#booking-calendar-help').textContent =
+            selected
+                ? 'Choose your preferred appointment date.'
+                : 'Select a pet to view available dates.';
+
+        panel.querySelector('#rems-grooming-status')
+            .textContent = !selected
+                ? 'Select a pet to view available schedules.'
+                : detailsComplete()
+                    ? 'Complete your preferred schedule.'
+                    : 'You may select a schedule while completing your grooming details.';
+    };
+
+    const previousRenderPets = renderBookingPets;
+
+    renderBookingPets = function () {
+        previousRenderPets();
+        refreshPetOptions();
+    };
+
+    form.addEventListener('submit', event => {
+        if (!isHotelBooking()) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }
+    }, true);
+
+    addPet();
+    updateBookingSubmit();
+})();
+
+
+// REMS_GROOMING_SIMPLIFIED
+
+(function () {
+    const root = document.getElementById(
+        'rems-grooming-details'
+    );
+
+    if (!root) return;
+
+    const controls = new WeakMap();
+    let dropdownId = 0;
+
+    function closeAll(except = null) {
+        root.querySelectorAll('.rg-dropdown').forEach(wrapper => {
+            if (wrapper === except) return;
+
+            wrapper.querySelector('.rg-dropdown-list').hidden = true;
+            wrapper.querySelector('.rg-dropdown-button')
+                .setAttribute('aria-expanded', 'false');
+        });
+    }
+
+    function enhance(select) {
+        if (controls.has(select)) {
+            controls.get(select)();
+            return;
+        }
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'rg-dropdown';
+
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'rg-dropdown-button';
+        button.setAttribute('aria-expanded', 'false');
+
+        const list = document.createElement('div');
+        list.className = 'rg-dropdown-list';
+        list.id = 'rg-dropdown-list-' + (++dropdownId);
+        list.hidden = true;
+
+        button.setAttribute('aria-controls', list.id);
+
+        const label = document.createElement('span');
+        label.className = 'rg-dropdown-value';
+
+        const arrow = document.createElement('span');
+        arrow.className = 'rg-dropdown-arrow';
+        arrow.setAttribute('aria-hidden', 'true');
+
+        button.append(label, arrow);
+
+        select.before(wrapper);
+        wrapper.append(select, button, list);
+
+        select.classList.add('rg-native-select');
+        select.tabIndex = -1;
+        select.setAttribute('aria-hidden', 'true');
+
+        function sync() {
+            const selected = select.selectedOptions[0];
+
+            label.textContent = selected?.textContent ||
+                'Select an option';
+
+            button.classList.toggle(
+                'rg-placeholder',
+                !select.value
+            );
+
+            button.disabled = select.disabled;
+
+            const fieldLabel = select.closest('label');
+            const fieldName = fieldLabel
+                ? [...fieldLabel.childNodes]
+                    .filter(node => node.nodeType === 3)
+                    .map(node => node.textContent.trim())
+                    .filter(Boolean).join(' ')
+                : '';
+
+            button.setAttribute(
+                'aria-label',
+                (fieldName || 'Select option') +
+                ': ' + label.textContent
+            );
+        }
+
+        function openList() {
+            closeAll(wrapper);
+            list.replaceChildren();
+
+            for (const option of select.options) {
+                if (!option.value || option.disabled) continue;
+
+                const item = document.createElement('button');
+                item.type = 'button';
+                item.className = 'rg-dropdown-option';
+                item.textContent = option.textContent;
+
+                if (option.value === select.value) {
+                    item.classList.add('is-selected');
+                }
+
+                item.addEventListener('click', () => {
+                    select.value = option.value;
+
+                    select.dispatchEvent(
+                        new Event('change', { bubbles: true })
+                    );
+
+                    sync();
+                    closeAll();
+                    button.focus();
+                });
+
+                list.append(item);
+            }
+
+            if (!list.children.length) {
+                const empty = document.createElement('p');
+                empty.textContent = 'No available options.';
+                empty.className = 'rg-dropdown-empty';
+                list.append(empty);
+            }
+
+            list.hidden = false;
+            button.setAttribute('aria-expanded', 'true');
+        }
+
+        button.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+
+            if (list.hidden) {
+                openList();
+            } else {
+                closeAll();
+            }
+        });
+
+        wrapper.addEventListener('keydown', event => {
+            if (event.key === 'Escape') {
+                closeAll();
+                button.focus();
+                return;
+            }
+
+            if (!['ArrowDown', 'ArrowUp'].includes(event.key)) {
+                return;
+            }
+
+            event.preventDefault();
+
+            if (list.hidden) openList();
+
+            const options = [
+                ...list.querySelectorAll('button')
+            ];
+
+            if (!options.length) return;
+
+            const index = options.indexOf(document.activeElement);
+
+            const next = event.key === 'ArrowDown'
+                ? (index + 1) % options.length
+                : index <= 0
+                    ? options.length - 1
+                    : index - 1;
+
+            options[next].focus();
+        });
+
+        wrapper.addEventListener('focusout', event => {
+            if (!wrapper.contains(event.relatedTarget)) {
+                list.hidden = true;
+                button.setAttribute('aria-expanded', 'false');
+            }
+        });
+
+        select.addEventListener('change', sync);
+
+        new MutationObserver(sync).observe(select, {
+            childList: true,
+            subtree: true,
+            attributes: true
+        });
+
+        controls.set(select, sync);
+        sync();
+    }
+
+    function refreshDropdowns() {
+        root.querySelectorAll('select').forEach(enhance);
+    }
+
+    document.addEventListener('click', event => {
+        if (!event.target.closest('.rg-dropdown')) {
+            closeAll();
+        }
+    });
+
+    root.addEventListener('change', refreshDropdowns);
+
+    const addPetButton = root.querySelector(
+        '#rems-add-grooming-pet'
+    );
+
+    addPetButton.addEventListener('click', refreshDropdowns);
+
+    refreshDropdowns();
+})();
+
+
+// REMS_GROOMING_TIME_LAYOUT
+
+(function () {
+    const booking = document.getElementById('portal-booking');
+
+    if (!booking) return;
+
+    const calendar = booking.querySelector('.portal-calendar');
+    const selectedDate = booking.querySelector('#booking-selected-date');
+    const slots = booking.querySelector('#booking-slots');
+
+    if (!calendar || !selectedDate || !slots) return;
+
+    // Preserve the original Pet Hotel positions.
+    const dateAnchor = document.createComment('Original date position');
+    const slotsAnchor = document.createComment('Original slots position');
+
+    selectedDate.before(dateAnchor);
+    slots.before(slotsAnchor);
+
+    const schedule = document.createElement('section');
+    schedule.id = 'rems-grooming-time-panel';
+    schedule.hidden = true;
+
+    const heading = document.createElement('h3');
+    heading.textContent = 'Available Time';
+
+    const note = document.createElement('p');
+    note.className = 'rems-time-note';
+    note.textContent =
+        'All times are Philippine time. Subject to grooming availability.';
+
+    schedule.append(heading, note);
+    calendar.append(schedule);
+
+    function formatTimeLabels() {
+        if (isHotelBooking()) return;
+
+        slots.querySelectorAll('button').forEach(button => {
+            const value = button.textContent.trim();
+
+            const match = value.match(/^(\d{1,2}):(\d{2})$/);
+
+            if (!match) return;
+
+            const hour = Number(match[1]);
+            const minute = match[2];
+
+            if (hour > 23) return;
+
+            button.textContent =
+                (hour % 12 || 12) + ':' + minute +
+                (hour >= 12 ? ' PM' : ' AM');
+        });
+    }
+
+    function updateTimeLayout() {
+        const hotel = isHotelBooking();
+
+        if (hotel) {
+            if (selectedDate.parentNode === schedule) {
+                dateAnchor.after(selectedDate);
+                slotsAnchor.after(slots);
+            }
+
+            schedule.hidden = true;
+            return;
+        }
+
+        schedule.hidden = false;
+
+        if (selectedDate.parentNode !== schedule) {
+            schedule.insertBefore(selectedDate, note);
+            schedule.insertBefore(slots, note);
+        }
+
+        formatTimeLabels();
+    }
+
+    const previousRenderSlots = renderSlots;
+
+    renderSlots = function () {
+        previousRenderSlots();
+        updateTimeLayout();
+    };
+
+    const previousBookingUpdate = updateBookingSubmit;
+
+    updateBookingSubmit = function () {
+        previousBookingUpdate();
+        updateTimeLayout();
+    };
+
+    updateTimeLayout();
+})();
+
+
+// REMS_GROOMING_PRICING
+
+(function () {
+    const root = document.getElementById(
+        'rems-grooming-details'
+    );
+
+    if (!root) return;
+
+    const addButton = root.querySelector(
+        '#rems-add-grooming-pet'
+    );
+
+    if (!addButton) return;
+
+    const summary = document.createElement('section');
+
+    summary.id = 'rems-grooming-summary';
+    summary.hidden = true;
+
+    summary.innerHTML = `
+        <h3>Booking Summary</h3>
+
+        <div class="rg-price-row">
+            <span>Selected pets</span>
+            <strong data-rg-count>0</strong>
+        </div>
+
+        <div class="rg-price-row">
+            <span>Estimated total</span>
+            <strong data-rg-total>--</strong>
+        </div>
+
+        <div class="rg-price-row rg-down-payment">
+            <span data-rg-percent>Down payment</span>
+            <strong data-rg-down>--</strong>
+        </div>
+
+        <div class="rg-price-row">
+            <span>Remaining balance</span>
+            <strong data-rg-balance>--</strong>
+        </div>
+
+        <p class="rg-price-note" data-rg-note></p>
+    `;
+
+    addButton.after(summary);
+
+    const money = cents =>
+        new Intl.NumberFormat('en-PH', {
+            style: 'currency',
+            currency: 'PHP'
+        }).format(cents / 100);
+
+    function getPrice(pet, service, catalog) {
+        const entry = catalog?.services?.[service];
+
+        if (!entry || !pet ||
+            entry.species !== pet.species) {
+            return null;
+        }
+
+        if (entry.pricing === 'size') {
+            return entry.rates?.[pet.size] ?? null;
+        }
+
+        if (pet.weightKg === null ||
+            pet.weightKg === undefined ||
+            pet.weightKg === '') {
+            return null;
+        }
+
+        const weight =
+            Math.round(Number(pet.weightKg) * 100) / 100;
+
+        if (!Number.isFinite(weight) || weight <= 0) {
+            return null;
+        }
+
+        const band = entry.bands?.find(item =>
+            weight >= item.min &&
+            (item.exclusiveMax
+                ? weight < item.max
+                : weight <= item.max)
+        );
+
+        return band?.price ?? null;
+    }
+
+    function updatePrices() {
+        if (isHotelBooking()) {
+            summary.hidden = true;
+            return;
+        }
+
+        const catalog = data?.groomingCatalog;
+        const pets = data?.pets ?? [];
+
+        const cards = [
+            ...root.querySelectorAll('.rg-card')
+        ];
+
+        let total = 0;
+        let count = 0;
+        let complete = cards.length > 0;
+        let quotationRequired = false;
+
+        for (const card of cards) {
+            const petName =
+                card.querySelector('.rg-pet')?.value;
+
+            const service =
+                card.querySelector('.rg-service')?.value;
+
+            const pet = pets.find(
+                item => item.name === petName
+            );
+
+            let subtotal = card.querySelector(
+                '.rg-pet-subtotal'
+            );
+
+            if (!subtotal) {
+                subtotal = document.createElement('div');
+                subtotal.className = 'rg-pet-subtotal';
+
+                subtotal.innerHTML = `
+                    <span>Subtotal</span>
+                    <strong></strong>
+                `;
+
+                card.append(subtotal);
+            }
+
+            subtotal.hidden = !pet || !service;
+
+            if (!pet) {
+                complete = false;
+                continue;
+            }
+
+            count++;
+
+            if (!service) {
+                complete = false;
+                continue;
+            }
+
+            const price = getPrice(
+                pet,
+                service,
+                catalog
+            );
+
+            if (!Number.isSafeInteger(price) || price < 0) {
+                subtotal.querySelector('strong').textContent =
+                    'Requires quotation';
+
+                complete = false;
+                quotationRequired = true;
+                continue;
+            }
+
+            subtotal.querySelector('strong').textContent =
+                money(price);
+
+            total += price;
+
+            const requestedAddons =
+                card.querySelector('.rg-addons')?.value.trim();
+
+            if (requestedAddons) {
+                complete = false;
+                quotationRequired = true;
+            }
+        }
+
+        summary.hidden = count === 0;
+
+        const percent =
+            Number(catalog?.downPaymentPercent ?? 50);
+
+        const downPayment =
+            Math.round(total * percent / 100);
+
+        summary.querySelector('[data-rg-count]')
+            .textContent = count;
+
+        summary.querySelector('[data-rg-percent]')
+            .textContent = `Down payment (${percent}%)`;
+
+        summary.querySelector('[data-rg-total]')
+            .textContent = complete ? money(total) : '--';
+
+        summary.querySelector('[data-rg-down]')
+            .textContent = complete ? money(downPayment) : '--';
+
+        summary.querySelector('[data-rg-balance]')
+            .textContent = complete
+                ? money(total - downPayment)
+                : '--';
+
+        const notes = [];
+
+        if (!catalog) {
+            notes.push('Pricing is currently unavailable.');
+        } else if (quotationRequired) {
+            notes.push(
+                'Some services require a staff quotation before payment.'
+            );
+        } else if (!complete) {
+            notes.push(
+                'Select a grooming service for each pet.'
+            );
+        }
+
+        if (catalog && !catalog.approved) {
+            notes.push(
+                'Development estimate only. Rates are not yet approved for payment.'
+            );
+        }
+
+        summary.querySelector('[data-rg-note]')
+            .textContent = notes.join(' ');
+    }
+
+    root.addEventListener('change', updatePrices);
+    root.addEventListener('input', updatePrices);
+
+    root.addEventListener('click', () => {
+        queueMicrotask(updatePrices);
+    });
+
+    const previousUpdate = updateBookingSubmit;
+
+    updateBookingSubmit = function () {
+        previousUpdate();
+        updatePrices();
+    };
+
+    const previousRenderPets = renderBookingPets;
+
+    renderBookingPets = function () {
+        previousRenderPets();
+        updatePrices();
+    };
+
+    updatePrices();
+})();
+
+
+// REMS_GROOMING_PRICE_GUIDE
+
+(function () {
+    const root = document.getElementById(
+        'rems-grooming-details'
+    );
+
+    const schedule = document.getElementById(
+        'rems-grooming-time-panel'
+    );
+
+    if (!root || !schedule) {
+        console.warn('REMS: Grooming price guide unavailable.');
+        return;
+    }
+
+    const guide = document.createElement('section');
+
+    guide.id = 'rems-grooming-price-guide';
+
+    guide.innerHTML = `
+        <div class="rg-guide-heading">
+            <span class="rg-guide-icon" aria-hidden="true">
+                <svg width="22" height="22"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.6"
+                     stroke-linecap="round"
+                     stroke-linejoin="round">
+                    <rect x="5" y="4" width="14"
+                          height="17" rx="2"/>
+                    <rect x="9" y="2" width="6"
+                          height="4" rx="1"/>
+                    <path d="M9 10h6M9 14h6M9 18h4"/>
+                </svg>
+            </span>
+
+            <div>
+                <h3>Grooming Price Guide</h3>
+                <p>
+                    Explore our grooming services and rates
+                    based on your pet's size and weight.
+                </p>
+            </div>
+        </div>
+
+        <button type="button" id="rg-open-price-list">
+            View Grooming Price List
+        </button>
+
+        <p class="rg-guide-note">
+            Applicable rates are automatically calculated
+            when you select a pet and grooming service.
+        </p>
+    `;
+
+    schedule.append(guide);
+
+    const dialog = document.createElement('dialog');
+
+    dialog.id = 'rems-grooming-price-dialog';
+
+    dialog.setAttribute(
+        'aria-labelledby',
+        'rg-price-dialog-title'
+    );
+
+    dialog.innerHTML = `
+        <div class="rg-price-dialog-header">
+            <div>
+                <h2 id="rg-price-dialog-title">
+                    Grooming Price List
+                </h2>
+                <p>
+                    Find the applicable grooming rate
+                    for your pet.
+                </p>
+            </div>
+
+            <button type="button"
+                    class="rg-price-close"
+                    aria-label="Close price list">
+                &times;
+            </button>
+        </div>
+
+        <div class="rg-price-tabs"
+             aria-label="Pet species">
+
+            <button type="button"
+                    data-price-species="Dog"
+                    aria-pressed="true">
+                Dog Grooming
+            </button>
+
+            <button type="button"
+                    data-price-species="Cat"
+                    aria-pressed="false">
+                Cat Grooming
+            </button>
+        </div>
+
+        <div id="rg-price-list-content"></div>
+
+        <p class="rg-price-disclaimer"></p>
+
+        <div class="rg-price-dialog-footer">
+            <button type="button" class="rg-price-done">
+                Done
+            </button>
+        </div>
+    `;
+
+    document.body.append(dialog);
+
+    let activeSpecies = 'Dog';
+
+    const money = cents =>
+        new Intl.NumberFormat('en-PH', {
+            style: 'currency',
+            currency: 'PHP'
+        }).format(cents / 100);
+
+    function catalog() {
+        return data?.groomingCatalog ?? null;
+    }
+
+    function getApplicableRate(pet, service) {
+        const entry = catalog()?.services?.[service];
+
+        if (!pet || !entry ||
+            pet.species !== entry.species) {
+            return null;
+        }
+
+        if (entry.pricing === 'size') {
+            const price = entry.rates?.[pet.size];
+
+            return Number.isSafeInteger(price)
+                ? { price, basis: pet.size }
+                : null;
+        }
+
+        if (pet.weightKg === null ||
+            pet.weightKg === undefined ||
+            pet.weightKg === '') {
+            return null;
+        }
+
+        const weight =
+            Math.round(Number(pet.weightKg) * 100) / 100;
+
+        if (!Number.isFinite(weight) || weight <= 0) {
+            return null;
+        }
+
+        const band = entry.bands?.find(item =>
+            weight >= item.min &&
+            (item.exclusiveMax
+                ? weight < item.max
+                : weight <= item.max)
+        );
+
+        return band && Number.isSafeInteger(band.price)
+            ? { price: band.price, basis: weight + ' kg' }
+            : null;
+    }
+
+    function bandLabel(band) {
+        if (band.exclusiveMax) {
+            return 'Below ' + band.max + ' kg';
+        }
+
+        if (band.min <= 0.01) {
+            return 'Up to ' + band.max + ' kg';
+        }
+
+        return band.min + ' - ' + band.max + ' kg';
+    }
+
+    function makePriceRow(label, amount) {
+        const row = document.createElement('div');
+        row.className = 'rg-guide-rate-row';
+
+        const name = document.createElement('span');
+        name.textContent = label;
+
+        const price = document.createElement('strong');
+
+        price.textContent = Number.isSafeInteger(amount)
+            ? money(amount)
+            : 'Requires quotation';
+
+        row.append(name, price);
+
+        return row;
+    }
+
+    function renderPriceList() {
+        const content = dialog.querySelector(
+            '#rg-price-list-content'
+        );
+
+        content.replaceChildren();
+
+        const currentCatalog = catalog();
+
+        dialog.querySelectorAll('[data-price-species]')
+            .forEach(button => {
+                button.setAttribute(
+                    'aria-pressed',
+                    String(
+                        button.dataset.priceSpecies ===
+                        activeSpecies
+                    )
+                );
+            });
+
+        if (!currentCatalog) {
+            const message = document.createElement('p');
+            message.textContent =
+                'Pricing is currently unavailable.';
+            content.append(message);
+        } else {
+            const sizes = [
+                'Extra Small',
+                'Small',
+                'Medium',
+                'Large',
+                'Extra Large'
+            ];
+
+            for (const [name, entry] of Object.entries(
+                currentCatalog.services ?? {}
+            )) {
+                if (entry.species !== activeSpecies) {
+                    continue;
+                }
+
+                const group = document.createElement('section');
+                group.className = 'rg-guide-rate-group';
+
+                const heading = document.createElement('h3');
+                heading.textContent = name;
+
+                group.append(heading);
+
+                if (entry.pricing === 'size') {
+                    for (const size of sizes) {
+                        group.append(
+                            makePriceRow(
+                                size,
+                                entry.rates?.[size]
+                            )
+                        );
+                    }
+                } else {
+                    for (const band of entry.bands ?? []) {
+                        group.append(
+                            makePriceRow(
+                                bandLabel(band),
+                                band.price
+                            )
+                        );
+                    }
+                }
+
+                content.append(group);
+            }
+        }
+
+        dialog.querySelector('.rg-price-disclaimer')
+            .textContent = !currentCatalog
+                ? 'Please contact the shop for pricing.'
+                : currentCatalog.approved
+                    ? 'Additional services and unlisted sizes may require a quotation.'
+                    : 'Development rates only. Extra Small temporarily uses the Small rate. Prices are subject to shop approval.';
+    }
+
+    guide.querySelector('#rg-open-price-list')
+        .addEventListener('click', () => {
+            renderPriceList();
+
+            if (!dialog.open) {
+                dialog.showModal();
+            }
+        });
+
+    dialog.querySelectorAll('[data-price-species]')
+        .forEach(button => {
+            button.addEventListener('click', () => {
+                activeSpecies = button.dataset.priceSpecies;
+                renderPriceList();
+            });
+        });
+
+    dialog.querySelector('.rg-price-close')
+        .addEventListener('click', () => dialog.close());
+
+    dialog.querySelector('.rg-price-done')
+        .addEventListener('click', () => dialog.close());
+
+    // Enhance service labels without changing their values
+    // or replacing the existing custom dropdowns.
+
+    function updateApplicableRates() {
+        if (isHotelBooking()) {
+            if (dialog.open) dialog.close();
+            return;
+        }
+
+        const pets = data?.pets ?? [];
+
+        for (const card of root.querySelectorAll('.rg-card')) {
+            const petName =
+                card.querySelector('.rg-pet')?.value;
+
+            const select =
+                card.querySelector('.rg-service');
+
+            if (!select) continue;
+
+            const pet = pets.find(
+                item => item.name === petName
+            );
+
+            for (const option of select.options) {
+                if (!option.value) continue;
+
+                const rate = getApplicableRate(
+                    pet,
+                    option.value
+                );
+
+                const label = option.value + (
+                    rate
+                        ? ' - ' + money(rate.price)
+                        : ' - Requires quotation'
+                );
+
+                if (option.textContent !== label) {
+                    option.textContent = label;
+                }
+            }
+
+            const wrapper = select.closest('.rg-dropdown');
+
+            const visibleLabel = wrapper?.querySelector(
+                '.rg-dropdown-value'
+            );
+
+            if (visibleLabel && select.selectedOptions[0]) {
+                visibleLabel.textContent =
+                    select.selectedOptions[0].textContent;
+            }
+
+            let explanation = card.querySelector(
+                '.rg-applicable-rate'
+            );
+
+            if (!explanation) {
+                explanation = document.createElement('div');
+                explanation.className = 'rg-applicable-rate';
+
+                const field = select.closest('label');
+
+                if (!field) continue;
+
+                field.after(explanation);
+            }
+
+            explanation.hidden = !pet || !select.value;
+
+            if (explanation.hidden) continue;
+
+            const rate = getApplicableRate(
+                pet,
+                select.value
+            );
+
+            explanation.replaceChildren();
+
+            const basis = document.createElement('span');
+
+            basis.textContent = rate
+                ? 'Applicable rate: ' + rate.basis
+                : 'Staff quotation required';
+
+            const amount = document.createElement('strong');
+
+            amount.textContent = rate
+                ? money(rate.price)
+                : '';
+
+            explanation.append(basis, amount);
+
+            if (rate &&
+                pet.size === 'Extra Small' &&
+                catalog()?.approved === false &&
+                catalog()?.services?.[select.value]?.pricing === 'size') {
+
+                const note = document.createElement('small');
+
+                note.textContent =
+                    'Temporary XS rate based on Small pricing.';
+
+                explanation.append(note);
+            }
+        }
+    }
+
+    root.addEventListener(
+        'change',
+        updateApplicableRates
+    );
+
+    root.addEventListener('click', () => {
+        queueMicrotask(updateApplicableRates);
+    });
+
+    const previousRenderPets = renderBookingPets;
+
+    renderBookingPets = function () {
+        previousRenderPets();
+        updateApplicableRates();
+    };
+
+    const previousUpdate = updateBookingSubmit;
+
+    updateBookingSubmit = function () {
+        previousUpdate();
+        updateApplicableRates();
+    };
+
+    updateApplicableRates();
+})();
+
+
+// REMS_GROOMING_REVIEW_V1
+
+(function () {
+    const root = document.getElementById(
+        'rems-grooming-details'
+    );
+
+    const button = document.getElementById('portal-book');
+
+    if (!root || !button) return;
+
+    const dialog = document.createElement('dialog');
+
+    dialog.id = 'rems-grooming-review';
+
+    dialog.setAttribute(
+        'aria-labelledby',
+        'rg-review-title'
+    );
+
+    dialog.innerHTML = `
+        <header class="rg-review-header">
+            <div>
+                <h2 id="rg-review-title">Review Booking</h2>
+                <p>Review your grooming appointment details.</p>
+            </div>
+            <button type="button"
+                    class="rg-review-close"
+                    aria-label="Close review">&times;</button>
+        </header>
+
+        <div class="rg-review-schedule"></div>
+
+        <div class="rg-review-pets"></div>
+
+        <section class="rg-review-payment">
+            <h3>Payment Summary</h3>
+
+            <div>
+                <span>Estimated total</span>
+                <strong data-review-total></strong>
+            </div>
+
+            <div>
+                <span data-review-percent>Down payment</span>
+                <strong data-review-down></strong>
+            </div>
+
+            <div>
+                <span>Remaining balance</span>
+                <strong data-review-balance></strong>
+            </div>
+        </section>
+
+        <section class="rg-review-agreement">
+            <h3>Grooming Agreement</h3>
+
+            <ul>
+                <li>Appointment confirmation requires payment verification.</li>
+                <li>Cancellation must be requested at least 24 hours before the appointment.</li>
+                <li>Down payments are non-refundable for customer cancellations and no-shows, subject to applicable law.</li>
+                <li>A 15-minute grace period applies.</li>
+                <li>Shop cancellations qualify for a refund or rescheduling.</li>
+                <li>Additional charges require customer approval.</li>
+            </ul>
+
+            <label class="rg-review-check">
+                <input type="checkbox" id="rg-review-agree">
+                <span>I have read and agree to the Grooming Agreement.</span>
+            </label>
+        </section>
+
+        <p class="rg-review-notice" role="status"></p>
+
+        <footer class="rg-review-actions">
+            <button type="button" class="rg-review-edit">
+                Edit Booking
+            </button>
+
+            <button type="button"
+                    class="rg-review-next" disabled>
+                Proceed to Payment
+            </button>
+        </footer>
+    `;
+
+    document.body.append(dialog);
+
+    const agreement = dialog.querySelector(
+        '#rg-review-agree'
+    );
+
+    const next = dialog.querySelector('.rg-review-next');
+
+    function readSummary(key) {
+        return root.querySelector(
+            '[data-rg-' + key + ']'
+        )?.textContent.trim() ?? '';
+    }
+
+    function canReview() {
+        if (isHotelBooking() || saving || !date || !time) {
+            return false;
+        }
+
+        const cards = [...root.querySelectorAll('.rg-card')];
+
+        const selectedNames = cards.map(
+            card => card.querySelector('.rg-pet')?.value
+        );
+
+        if (
+            !cards.length ||
+            new Set(selectedNames).size !== cards.length
+        ) {
+            return false;
+        }
+
+        const selectedDay = bookingDays().find(
+            item => item.date === date
+        );
+
+        if (!selectedDay?.slots?.some(
+            slot => slot.time === time && slot.available
+        )) {
+            return false;
+        }
+
+        const total = readSummary('total');
+
+        if (!total || total === '--') return false;
+
+        return cards.every(card => {
+            const value = name =>
+                card.querySelector('.rg-' + name)?.value ?? '';
+
+            const service = value('service');
+
+            return Boolean(
+                value('pet') &&
+                service &&
+                (!service.includes('Full Grooming') ||
+                    value('style')) &&
+                value('health') === 'No known concerns' &&
+                card.querySelector('.rg-declaration')?.checked &&
+                !value('addons').trim()
+            );
+        });
+    }
+
+    function syncReviewButton() {
+        if (isHotelBooking()) {
+            if (dialog.open) dialog.close();
+            return;
+        }
+
+        button.disabled = !canReview();
+    }
+
+    function appendText(parent, tag, text) {
+        const item = document.createElement(tag);
+        item.textContent = text;
+        parent.append(item);
+        return item;
+    }
+
+    function openReview() {
+        if (!canReview()) return;
+
+        const schedule = dialog.querySelector(
+            '.rg-review-schedule'
+        );
+
+        schedule.replaceChildren();
+
+        const formattedDate = new Intl.DateTimeFormat(
+            'en-PH',
+            { dateStyle: 'full', timeZone: 'UTC' }
+        ).format(new Date(date + 'T00:00:00Z'));
+
+        const formattedTime = new Intl.DateTimeFormat(
+            'en-PH',
+            { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }
+        ).format(new Date('2000-01-01T' + time + ':00Z'));
+
+        appendText(schedule, 'strong', formattedDate);
+        appendText(schedule, 'p', formattedTime + ' - Pet Grooming');
+
+        const list = dialog.querySelector('.rg-review-pets');
+
+        list.replaceChildren();
+
+        for (const card of root.querySelectorAll('.rg-card')) {
+            const value = name =>
+                card.querySelector('.rg-' + name)?.value ?? '';
+
+            const pet = data.pets.find(
+                item => item.name === value('pet')
+            );
+
+            if (!pet) return;
+
+            const item = document.createElement('article');
+            item.className = 'rg-review-pet';
+
+            const heading = document.createElement('div');
+            heading.className = 'rg-review-pet-heading';
+
+            appendText(heading, 'strong', pet.name);
+
+            appendText(
+                heading,
+                'strong',
+                card.querySelector('.rg-pet-subtotal strong')
+                    ?.textContent ?? ''
+            );
+
+            item.append(heading);
+
+            appendText(
+                item,
+                'small',
+                [pet.species, pet.size, pet.breed]
+                    .filter(Boolean).join(' - ')
+            );
+
+            appendText(item, 'p', value('service'));
+
+            if (value('style')) {
+                appendText(
+                    item, 'small',
+                    'Hairstyle: ' + value('style')
+                );
+            }
+
+            appendText(
+                item, 'small',
+                'Health declaration: ' + value('health')
+            );
+
+            if (value('instructions').trim()) {
+                appendText(
+                    item, 'small',
+                    'Instructions: ' + value('instructions')
+                );
+            }
+
+            list.append(item);
+        }
+
+        for (const key of [
+            'total', 'percent', 'down', 'balance'
+        ]) {
+            dialog.querySelector(
+                '[data-review-' + key + ']'
+            ).textContent = readSummary(key);
+        }
+
+        agreement.checked = false;
+        next.disabled = true;
+
+        dialog.querySelector('.rg-review-notice').textContent =
+            data.groomingCatalog?.approved
+                ? 'Payment integration is not yet available. No reservation will be submitted.'
+                : 'Development estimate only. Rates require shop approval before payment.';
+
+        if (!dialog.open) dialog.showModal();
+    }
+
+    button.addEventListener('click', event => {
+        if (isHotelBooking()) return;
+
+        event.preventDefault();
+        event.stopImmediatePropagation();
+
+        openReview();
+    }, true);
+
+    agreement.addEventListener('change', () => {
+        next.disabled = !agreement.checked || !canReview();
+    });
+
+    dialog.querySelector('.rg-review-close')
+        .addEventListener('click', () => dialog.close());
+
+    dialog.querySelector('.rg-review-edit')
+        .addEventListener('click', () => dialog.close());
+
+    const previousUpdate = updateBookingSubmit;
+
+    updateBookingSubmit = function () {
+        previousUpdate();
+        syncReviewButton();
+    };
+
+    root.addEventListener('change', () => {
+        queueMicrotask(syncReviewButton);
+    });
+
+    root.addEventListener('input', () => {
+        queueMicrotask(syncReviewButton);
+    });
+
+    root.addEventListener('click', () => {
+        queueMicrotask(syncReviewButton);
+    });
+
+    syncReviewButton();
+})();
+
+
+// REMS_GROOMING_PAYMENT_V1
+(function () {
+    const review = document.getElementById('rems-grooming-review');
+    const root = document.getElementById('rems-grooming-details');
+
+    if (!review || !root) return;
+
+    const proceed = review.querySelector('.rg-review-next');
+    const agreement = review.querySelector('#rg-review-agree');
+    const notice = review.querySelector('.rg-review-notice');
+
+    const payment = document.createElement('dialog');
+    payment.id = 'rems-grooming-payment';
+
+    payment.setAttribute(
+        'aria-labelledby',
+        'rg-payment-title'
+    );
+
+    payment.innerHTML = `
+        <header class="rgp-header">
+            <div>
+                <h2 id="rg-payment-title">Payment Details</h2>
+                <p>Choose your preferred payment method.</p>
+            </div>
+            <button type="button" class="rgp-close"
+                    aria-label="Close payment">&times;</button>
+        </header>
+
+        <section class="rgp-summary">
+            <div class="rgp-row">
+                <span>Estimated total</span>
+                <strong data-pay-total></strong>
+            </div>
+
+            <div class="rgp-required">
+                <span data-pay-percent>Required down payment</span>
+                <strong data-pay-down></strong>
+            </div>
+
+            <div class="rgp-row">
+                <span>Remaining balance</span>
+                <strong data-pay-balance></strong>
+            </div>
+        </section>
+
+        <h3>Payment Method</h3>
+
+        <div class="rgp-methods">
+            <button type="button" data-method="cash">
+                <strong>Cash</strong>
+                <small>Pay at the physical store.</small>
+            </button>
+
+            <button type="button" data-method="gcash">
+                <strong>GCash</strong>
+                <small>Pay using your GCash account.</small>
+            </button>
+
+            <button type="button" data-method="qrph">
+                <strong>QR Ph</strong>
+                <small>Pay using a supported bank or e-wallet.</small>
+            </button>
+        </div>
+
+        <section class="rgp-instructions" hidden>
+            <h3 data-method-title></h3>
+            <p data-method-description></p>
+
+            <div class="rgp-online" hidden>
+                <div class="rgp-qr-placeholder">
+                    Official REMS payment details<br>
+                    Not yet configured
+                </div>
+
+                <label for="rgp-reference">
+                    Transaction Reference Number
+                </label>
+
+                <input id="rgp-reference"
+                       type="text"
+                       maxlength="80"
+                       placeholder="Enter transaction reference"
+                       disabled>
+
+                <label for="rgp-proof">
+                    Proof of Payment
+                </label>
+
+                <input id="rgp-proof"
+                       type="file"
+                       accept="image/jpeg,image/png"
+                       disabled>
+
+                <small>JPG or PNG - maximum 5 MB</small>
+            </div>
+        </section>
+
+        <p class="rgp-warning" role="status">
+            Development mode. Do not transfer money.
+            No reservation or payment will be submitted.
+        </p>
+
+        <footer class="rgp-actions">
+            <button type="button" class="rgp-back">
+                Back to Review
+            </button>
+
+            <button type="button" class="rgp-submit" disabled>
+                Submit Payment
+            </button>
+        </footer>
+    `;
+
+    document.body.append(payment);
+
+    const money = cents =>
+        new Intl.NumberFormat('en-PH', {
+            style: 'currency',
+            currency: 'PHP'
+        }).format(cents / 100);
+
+    const methodButtons = [
+        ...payment.querySelectorAll('[data-method]')
+    ];
+
+    function selectMethod(method) {
+        for (const button of methodButtons) {
+            const selected = button.dataset.method === method;
+
+            button.classList.toggle('selected', selected);
+            button.setAttribute('aria-pressed', String(selected));
+        }
+
+        const instructions = payment.querySelector(
+            '.rgp-instructions'
+        );
+
+        instructions.hidden = false;
+
+        payment.querySelector('.rgp-online').hidden =
+            method === 'cash';
+
+        const title = payment.querySelector('[data-method-title]');
+        const description = payment.querySelector(
+            '[data-method-description]'
+        );
+
+        if (method === 'cash') {
+            title.textContent = 'Pay at the Store';
+
+            description.textContent =
+                'Cash payments must be recorded by authorized staff.';
+
+        } else {
+            title.textContent =
+                method === 'gcash' ? 'GCash Payment' : 'QR Ph Payment';
+
+            description.textContent =
+                'Simulation only. Use a fictional TEST- reference and a non-sensitive sample image. Do not transfer money.';
+        }
+
+        payment.querySelector('.rgp-submit').textContent =
+            method === 'cash' ? 'Save Test Reservation' : 'Submit Test Proof';
+        selectedMethod = method;
+        payment.querySelector('#rgp-reference').disabled = method === 'cash';
+        payment.querySelector('#rgp-proof').disabled = method === 'cash';
+        payment.querySelector('.rgp-submit').disabled = !testInput;
+    }
+
+    for (const button of methodButtons) {
+        button.addEventListener('click', () => {
+            selectMethod(button.dataset.method);
+        });
+    }
+
+    let testInput = null;
+    let selectedMethod = "cash";
+    const testButton = payment.querySelector('.rgp-submit');
+    testButton.addEventListener('click', async () => {
+        if (!testInput || testButton.disabled) return;
+        testButton.disabled = true;
+        try {
+            const payload = {...testInput, paymentMethod:selectedMethod};
+            if (selectedMethod !== 'cash') {
+                const file = payment.querySelector('#rgp-proof').files[0];
+                const reference = payment.querySelector('#rgp-reference').value.trim().toUpperCase();
+                if (!/^TEST-[A-Z0-9-]{4,64}$/.test(reference)) throw new Error('Enter a fictional reference such as TEST-123456.');
+                if (!file || !['image/jpeg','image/png'].includes(file.type) || file.size > 5242880) throw new Error('Choose a JPG or PNG test image up to 5 MB.');
+                payload.transactionReference = reference;
+                payload.paymentProof = await new Promise((resolve,reject)=>{
+                    const reader = new FileReader();
+                    reader.onload = ()=>resolve(reader.result);
+                    reader.onerror = ()=>reject(new Error('Cannot read test image.'));
+                    reader.readAsDataURL(file);
+                });
+            }
+            const result = await request('customer_grooming_test',{quotation:payload});
+            testInput = null;
+            payment.close();
+            acceptPortal(result.portal);
+            showPortalPage('history');
+            alert('Test reservation saved: ' + result.reference + '. No payment collected.');
+        } catch(error) {
+            payment.querySelector('.rgp-warning').textContent = error.message;
+            testButton.disabled = false;
+        }
+    });
+    let loading = false;
+
+    proceed.addEventListener('click', async () => {
+        if (loading || !agreement.checked || isHotelBooking()) {
+            return;
+        }
+
+        const pets = [...root.querySelectorAll('.rg-card')]
+            .map(card => {
+                const value = name =>
+                    card.querySelector('.rg-' + name)?.value ?? '';
+
+                return {
+                    pet: value('pet'),
+                    service: value('service'),
+                    style: value('style'),
+                    health: value('health'),
+                    addons: value('addons'),
+                    instructions: value('instructions'),
+                    declaration: Boolean(
+                        card.querySelector('.rg-declaration')?.checked
+                    )
+                };
+            });
+
+        loading = true;
+        proceed.disabled = true;
+        proceed.textContent = 'Checking Booking...';
+
+        try {
+            const result = await request(
+                'customer_grooming_quote',
+                {
+                    quotation: {
+                        date,
+                        time,
+                        pets,
+                        agreement: agreement.checked
+                    }
+                }
+            );
+
+            const quote = result.quotation;
+
+            if (!quote ||
+                !Number.isInteger(quote.total) ||
+                !Number.isInteger(quote.downPayment) ||
+                !Number.isInteger(quote.remaining)) {
+                throw new Error('Invalid server quotation.');
+            }
+
+            if (!review.open || !agreement.checked) return;
+
+            payment.querySelector('[data-pay-total]').textContent =
+                money(quote.total);
+
+            payment.querySelector('[data-pay-down]').textContent =
+                money(quote.downPayment);
+
+            payment.querySelector('[data-pay-balance]').textContent =
+                money(quote.remaining);
+
+            payment.querySelector('[data-pay-percent]').textContent =
+                'Required down payment (' +
+                quote.downPaymentPercent + '%)';
+
+            testInput = {date,time,pets,agreement:true};
+            payment.querySelector('#rgp-reference').value = '';
+            payment.querySelector('#rgp-proof').value = '';
+            payment.querySelector('.rgp-warning').textContent = 'LOCAL TEST ONLY â€” no money collected. Slots: ' + quote.slots.join(', ') + '. Hold expires after 30 minutes or at appointment time.';
+            selectMethod('cash');
+
+            review.close();
+            payment.showModal();
+
+        } catch (error) {
+            notice.textContent = error.message ||
+                'Unable to validate the booking. Please try again.';
+        } finally {
+            loading = false;
+            proceed.disabled = !agreement.checked;
+            proceed.textContent = 'Proceed to Payment';
+        }
+    });
+
+    function backToReview() {
+        payment.close();
+
+        if (!review.open && !isHotelBooking()) {
+            review.showModal();
+        }
+    }
+
+    payment.querySelector('.rgp-back')
+        .addEventListener('click', backToReview);
+
+    payment.querySelector('.rgp-close')
+        .addEventListener('click', backToReview);
+
+    payment.addEventListener('cancel', event => {
+        event.preventDefault();
+        backToReview();
+    });
+})();
+
+
+// REMS_GROOMING_REMINDER_POSITION_V1
+(function () {
+    const panel = document.getElementById(
+        'rems-grooming-time-panel'
+    );
+
+    const guide = document.getElementById(
+        'rems-grooming-price-guide'
+    );
+
+    if (!panel || !guide) return;
+
+    const reminderText =
+        'Please arrive on time. If no check-in is recorded within 15 minutes after your scheduled time, your booking will be cancelled as a no-show.';
+
+    const normalize = text =>
+        text.replace(/\s+/g, ' ').trim();
+
+    const candidates = [...document.querySelectorAll(
+        'p, div, aside, section'
+    )].filter(element =>
+        normalize(element.textContent) === reminderText &&
+        !element.closest('dialog')
+    );
+
+    const reminder = candidates.find(element =>
+        !candidates.some(other =>
+            other !== element && other.contains(element)
+        )
+    );
+
+    if (!reminder || reminder.contains(panel)) return;
+
+    const originalParent = reminder.parentNode;
+    const originalNext = reminder.nextSibling;
+
+    function positionReminder() {
+        if (isHotelBooking()) {
+            if (reminder.parentNode !== originalParent) {
+                originalParent.insertBefore(
+                    reminder,
+                    originalNext?.parentNode === originalParent
+                        ? originalNext
+                        : null
+                );
+            }
+
+            return;
+        }
+
+        if (guide.parentNode !== panel) return;
+
+        if (reminder.parentNode !== panel ||
+            reminder.nextElementSibling !== guide) {
+            panel.insertBefore(reminder, guide);
+        }
+    }
+
+    const previousUpdate = updateBookingSubmit;
+
+    updateBookingSubmit = function () {
+        previousUpdate();
+        positionReminder();
+    };
+
+    document.addEventListener('change', () => {
+        queueMicrotask(positionReminder);
+    });
+
+    document.addEventListener('click', () => {
+        queueMicrotask(positionReminder);
+    });
+
+    positionReminder();
+})();
+
+
+// REMS_CONSECUTIVE_UI_V1
+(function () {
+    const root = document.getElementById(
+        'rems-grooming-details'
+    );
+
+    const panel = document.getElementById(
+        'rems-grooming-time-panel'
+    );
+
+    const slots = document.getElementById('booking-slots');
+
+    const review = document.getElementById(
+        'rems-grooming-review'
+    );
+
+    const book = document.getElementById('portal-book');
+
+    if (!root || !panel || !slots || !review || !book) return;
+
+    const summary = document.createElement('section');
+
+    summary.id = 'rems-assigned-schedule';
+    summary.hidden = true;
+
+    slots.after(summary);
+
+    const scheduleTimes = [
+        '09:00', '10:00', '11:00', '13:00', '14:00'
+    ];
+
+    function formatTime(value) {
+        const [hour, minute] = value.split(':').map(Number);
+
+        return (hour % 12 || 12) + ':' +
+            String(minute).padStart(2, '0') +
+            (hour >= 12 ? ' PM' : ' AM');
+    }
+
+    function selectedPets() {
+        return [...root.querySelectorAll('.rg-card')]
+            .map(card => ({
+                card,
+                name: card.querySelector('.rg-pet')?.value || '',
+                service: card.querySelector('.rg-service')?.value || ''
+            }))
+            .filter(pet => pet.name);
+    }
+
+    function allocate(start, count) {
+        const day = bookingDays().find(
+            item => item.date === date
+        );
+
+        const index = scheduleTimes.indexOf(start);
+
+        if (!day || !count || index < 0 ||
+            Number(day.remaining) < count ||
+            index + count > scheduleTimes.length) {
+            return [];
+        }
+
+        const assigned = scheduleTimes.slice(
+            index, index + count
+        );
+
+        const available = assigned.every(value =>
+            day.slots.some(slot =>
+                slot.time === value && slot.available
+            )
+        );
+
+        return available ? assigned : [];
+    }
+
+    function clearPetLabels() {
+        root.querySelectorAll('.rg-assigned-time')
+            .forEach(item => item.remove());
+    }
+
+    function updateSchedule() {
+        summary.replaceChildren();
+        summary.hidden = true;
+
+        clearPetLabels();
+
+        const buttons = [...slots.querySelectorAll('button')];
+
+        if (isHotelBooking()) {
+            buttons.forEach(button => {
+                button.classList.remove('rg-consecutive-slot');
+            });
+
+            return;
+        }
+
+        const pets = selectedPets();
+
+        const day = bookingDays().find(
+            item => item.date === date
+        );
+
+        buttons.forEach((button, index) => {
+            const slot = day?.slots?.[index];
+
+            button.classList.remove('rg-consecutive-slot');
+
+            if (!slot) return;
+
+            button.disabled =
+                saving ||
+                !slot.available ||
+                !pets.length ||
+                !allocate(slot.time, pets.length).length;
+        });
+
+        if (!pets.length || !date) return;
+
+        let assigned = allocate(time, pets.length);
+
+        if (time && !assigned.length) {
+            time = '';
+
+            buttons.forEach(button =>
+                button.setAttribute('aria-pressed', 'false')
+            );
+        }
+
+        if (!assigned.length) {
+            summary.hidden = false;
+
+            const note = document.createElement('p');
+
+            note.textContent = pets.length > 1
+                ? 'Choose a starting time with enough consecutive slots for all selected pets.'
+                : 'Choose an available appointment time.';
+
+            summary.append(note);
+            book.disabled = true;
+
+            return;
+        }
+
+        summary.hidden = false;
+
+        const heading = document.createElement('h4');
+
+        heading.textContent = 'Assigned Grooming Schedule';
+
+        summary.append(heading);
+
+        pets.forEach((pet, index) => {
+            const assignedTime = assigned[index];
+
+            const row = document.createElement('div');
+
+            row.className = 'rg-schedule-row';
+
+            const name = document.createElement('div');
+
+            const strong = document.createElement('strong');
+            strong.textContent = pet.name;
+
+            const service = document.createElement('small');
+
+            service.textContent =
+                pet.service || 'Select grooming service';
+
+            name.append(strong, service);
+
+            const label = document.createElement('strong');
+
+            label.textContent = formatTime(assignedTime);
+
+            row.append(name, label);
+            summary.append(row);
+
+            const petLabel = document.createElement('p');
+
+            petLabel.className = 'rg-assigned-time';
+
+            petLabel.textContent =
+                'Appointment time: ' + formatTime(assignedTime);
+
+            const select = pet.card.querySelector('.rg-pet');
+
+            const field = select?.closest('.rg-field');
+
+            if (field) {
+                field.after(petLabel);
+            } else {
+                pet.card.append(petLabel);
+            }
+
+            const buttonIndex = day.slots.findIndex(
+                slot => slot.time === assignedTime
+            );
+
+            const button = buttons[buttonIndex];
+
+            if (button && index > 0) {
+                button.classList.add('rg-consecutive-slot');
+            }
+        });
+
+        const note = document.createElement('p');
+
+        note.textContent =
+            'Time slots are automatically assigned to each selected pet.';
+
+        summary.append(note);
+    }
+
+    function updateReviewSchedule() {
+        if (!review.open || isHotelBooking()) return;
+
+        const pets = selectedPets();
+        const assigned = allocate(time, pets.length);
+
+        if (assigned.length !== pets.length) return;
+
+        const items = review.querySelectorAll('.rg-review-pet');
+
+        items.forEach((item, index) => {
+            item.querySelector('.rg-review-assigned-time')
+                ?.remove();
+
+            if (!assigned[index]) return;
+
+            const label = document.createElement('small');
+
+            label.className = 'rg-review-assigned-time';
+
+            label.textContent =
+                'Appointment time: ' +
+                formatTime(assigned[index]);
+
+            const heading = item.querySelector(
+                '.rg-review-pet-heading'
+            );
+
+            if (heading) {
+                heading.after(label);
+            } else {
+                item.prepend(label);
+            }
+        });
+
+        const schedule = review.querySelector(
+            '.rg-review-schedule p'
+        );
+
+        if (schedule && assigned.length) {
+            schedule.textContent =
+                formatTime(assigned[0]) +
+                ' starting time - ' +
+                pets.length +
+                ' pet(s)';
+        }
+    }
+
+    const previousUpdate = updateBookingSubmit;
+
+    updateBookingSubmit = function () {
+        previousUpdate();
+        updateSchedule();
+    };
+
+    const previousRender = renderSlots;
+
+    renderSlots = function () {
+        previousRender();
+        updateSchedule();
+    };
+
+    root.addEventListener('change', () => {
+        queueMicrotask(() => updateBookingSubmit());
+    });
+
+    root.addEventListener('click', () => {
+        queueMicrotask(() => updateBookingSubmit());
+    });
+
+    const observer = new MutationObserver(() => {
+        if (review.open) updateReviewSchedule();
+    });
+
+    observer.observe(review, {
+        attributes: true,
+        attributeFilter: ['open']
+    });
+
+    updateSchedule();
+})();
+
+
+// REMS_GROOMING_ACCORDION_V1
+(function () {
+    const root = document.getElementById(
+        'rems-grooming-details'
+    );
+
+    const list = document.getElementById(
+        'rems-grooming-pets'
+    );
+
+    if (!root || !list) return;
+
+    const known = new WeakSet();
+
+    let activeCard = null;
+    let scheduled = false;
+
+    const progress = document.createElement('div');
+
+    progress.className = 'rg-accordion-progress';
+
+    progress.innerHTML = `
+        <strong data-rga-count></strong>
+        <span data-rga-completed></span>
+    `;
+
+    list.before(progress);
+
+    function cards() {
+        return [...list.children].filter(
+            card => card.classList.contains('rg-card')
+        );
+    }
+
+    function value(card, name) {
+        return card.querySelector('.rg-' + name)?.value || '';
+    }
+
+    function isComplete(card) {
+        const service = value(card, 'service');
+
+        const subtotal = card.querySelector(
+            '.rg-pet-subtotal strong'
+        )?.textContent.trim() || '';
+
+        return Boolean(
+            value(card, 'pet') &&
+            service &&
+            (!service.includes('Full Grooming') ||
+                value(card, 'style')) &&
+            value(card, 'health') === 'No known concerns' &&
+            card.querySelector('.rg-declaration')?.checked &&
+            !value(card, 'addons').trim() &&
+            subtotal &&
+            subtotal !== '--'
+        );
+    }
+
+    function setText(element, text) {
+        if (element && element.textContent !== text) {
+            element.textContent = text;
+        }
+    }
+
+    function expand(card) {
+        activeCard = activeCard === card ? null : card;
+        sync();
+    }
+
+    function prepare(card) {
+        const heading = card.querySelector('.rg-heading');
+
+        if (!heading) return;
+
+        const toggle = document.createElement('button');
+
+        toggle.type = 'button';
+        toggle.className = 'rg-accordion-toggle';
+
+        toggle.innerHTML = `
+            <span class="rg-accordion-indicator"></span>
+            <svg width="15" height="15"
+                 viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="1.8"
+                 stroke-linecap="round"
+                 stroke-linejoin="round"
+                 aria-hidden="true">
+                <path d="m6 9 6 6 6-6"/>
+            </svg>
+        `;
+
+        heading.append(toggle);
+
+        const summary = document.createElement('div');
+
+        summary.className = 'rg-accordion-summary';
+
+        summary.innerHTML = `
+            <div class="rg-accordion-meta"></div>
+            <div class="rg-accordion-service"></div>
+            <div class="rg-accordion-bottom">
+                <span class="rg-accordion-time"></span>
+                <strong class="rg-accordion-price"></strong>
+            </div>
+        `;
+
+        heading.after(summary);
+
+        toggle.addEventListener('click', event => {
+            event.stopPropagation();
+            expand(card);
+        });
+
+        heading.addEventListener('click', event => {
+            if (event.target.closest('button')) return;
+            expand(card);
+        });
+
+        summary.addEventListener('click', () => {
+            expand(card);
+        });
+
+        known.add(card);
+    }
+
+    function sync() {
+        const items = cards();
+
+        if (!items.length) return;
+
+        if (activeCard && !items.includes(activeCard)) {
+            activeCard = items[items.length - 1];
+        }
+
+        for (const card of items) {
+            if (!known.has(card)) {
+                prepare(card);
+                activeCard = card;
+            }
+        }
+
+        let completed = 0;
+        let selected = 0;
+
+        for (const card of items) {
+            const name = value(card, 'pet');
+            const service = value(card, 'service');
+
+            const pet = data.pets.find(
+                item => item.name === name
+            );
+
+            const complete = isComplete(card);
+            const expanded = activeCard === card;
+
+            if (name) selected++;
+            if (complete) completed++;
+
+            card.classList.toggle(
+                'rg-accordion-collapsed',
+                !expanded
+            );
+
+            card.classList.toggle(
+                'rg-accordion-expanded',
+                expanded
+            );
+
+            const toggle = card.querySelector(
+                '.rg-accordion-toggle'
+            );
+
+            if (!toggle) continue;
+
+            toggle.setAttribute(
+                'aria-expanded',
+                String(expanded)
+            );
+
+            toggle.setAttribute(
+                'aria-label',
+                (expanded ? 'Collapse ' : 'Expand ') +
+                (name || 'pet details')
+            );
+
+            const indicator = toggle.querySelector(
+                '.rg-accordion-indicator'
+            );
+
+            indicator.classList.toggle(
+                'rg-accordion-complete',
+                complete
+            );
+
+            setText(indicator, complete ? '\u2713' : '!');
+
+            indicator.title = complete
+                ? 'Required details completed'
+                : 'Complete required details';
+
+            const summary = card.querySelector(
+                '.rg-accordion-summary'
+            );
+
+            const subtotal = card.querySelector(
+                '.rg-pet-subtotal strong'
+            )?.textContent.trim() || '--';
+
+            const assigned = card.querySelector(
+                '.rg-assigned-time'
+            )?.textContent.trim() || 'Schedule not selected';
+
+            setText(
+                summary.querySelector('.rg-accordion-meta'),
+                pet
+                    ? [pet.species, pet.size]
+                        .filter(Boolean).join(' - ')
+                    : 'Choose a registered pet'
+            );
+
+            setText(
+                summary.querySelector('.rg-accordion-service'),
+                service || 'Select grooming service'
+            );
+
+            setText(
+                summary.querySelector('.rg-accordion-time'),
+                assigned
+            );
+
+            setText(
+                summary.querySelector('.rg-accordion-price'),
+                subtotal
+            );
+        }
+
+        setText(
+            progress.querySelector('[data-rga-count]'),
+            'Selected Pets (' + selected + ')'
+        );
+
+        setText(
+            progress.querySelector('[data-rga-completed]'),
+            completed + ' of ' + items.length + ' completed'
+        );
+    }
+
+    function queueSync() {
+        if (scheduled) return;
+
+        scheduled = true;
+
+        queueMicrotask(() => {
+            scheduled = false;
+            sync();
+        });
+    }
+
+    root.addEventListener('change', queueSync);
+    root.addEventListener('input', queueSync);
+    root.addEventListener('click', queueSync);
+
+    const previousUpdate = updateBookingSubmit;
+
+    updateBookingSubmit = function () {
+        previousUpdate();
+        queueSync();
+    };
+
+    const observer = new MutationObserver(queueSync);
+
+    observer.observe(list, {
+        childList: true,
+        subtree: true,
+        characterData: true
+    });
+
+    const addButton = document.getElementById(
+        'rems-add-grooming-pet'
+    );
+
+    addButton?.addEventListener('click', () => {
+        queueMicrotask(() => {
+            sync();
+
+            if (activeCard) {
+                list.scrollTop =
+                    activeCard.offsetTop - list.offsetTop;
+            }
+        });
+    });
+
+    sync();
+})();
+
+
+// REMS_ACTIVITY_MODERN_V2
+let remsSelectActivityFilters = () => {};
+(() => {
+ const original = renderHistory;
+ let filter = 'Upcoming';
+ let serviceFilter = 'All Services';
+ let changeFilter = false;
+ remsSelectActivityFilters = (status, service) => {filter=status;serviceFilter=service;changeFilter=true;};
+ renderHistory = function () {
+   const previousList=getPortal('#portal-appointments');
+   const scroll=previousList?.scrollTop || 0;
+   const open=new Set([...previousList?.querySelectorAll('[data-reservation-id] details[open]') || []]
+       .map(d=>d.closest('[data-reservation-id]').dataset.reservationId));
+   original();
+   const root = getPortal('#portal-history'), list = getPortal('#portal-appointments'), orders = getPortal('#portal-orders');
+   if (!root || !list || !orders) return;
+   const cards = [...list.querySelectorAll('.portal-history-row')];
+   const classify = card => {
+     const title = card.querySelector('strong')?.textContent || '';
+     if (card.classList.contains('rems-activity-card')) {
+       const status = card.dataset.reservationStatus || title.replace(/^(?:Pet Grooming|Pet Hotel) - /, '');
+       if (/Test Hold|Awaiting Payment|Pending Payment Verification|Payment Rejected/i.test(status)) return 'Pending Payment';
+       if (/Expired|Cancelled|Completed|Rejected/i.test(status)) return 'History';
+       return 'Upcoming';
+     }
+     const id = [...card.querySelectorAll('p')].map(p=>p.textContent).find(t=>data.bookings.some(b=>b[6]===t));
+     const booking=data.bookings.find(b=>b[6]===id);
+     return booking && activityTerminal(booking) ? 'History' : 'Upcoming';
+   };
+   const groups = cards.map(card => ({card, kind:classify(card), service: /^Pet Hotel/i.test(card.querySelector('strong')?.textContent || '') ? 'Pet Hotel' : 'Pet Grooming'}));
+   for (const {card,kind,service} of groups) {
+     card.classList.add('ra-modern-card'); card.dataset.kind=kind; card.dataset.service=service;
+     const strong=card.querySelector('strong');
+     if (strong && card.classList.contains('rems-activity-card')) {
+       const status=strong.textContent.replace(/^(?:Pet Grooming|Pet Hotel) - /,'');
+       strong.textContent=service;
+       const head=element('div','ra-card-head'); strong.replaceWith(head); head.append(strong,element('span','ra-status',status));
+     }
+   }
+   const rank={'Upcoming':0,'Pending Payment':1,'History':2};
+   groups.sort((a,b)=>rank[a.kind]-rank[b.kind]);
+   for(const {card} of groups) list.append(card);
+   list.querySelectorAll('.portal-activity-group').forEach(g=>g.remove());
+   const panel=list.parentElement;
+   panel.querySelector('.ra-filters')?.remove();
+   const filters=element('div','ra-filters');
+   const apply=(reset=true)=>{
+     for(const {card,kind,service} of groups) card.hidden=(filter!=='All' && kind!==filter)||(serviceFilter!=='All Services' && service!==serviceFilter);
+     for(const group of list.querySelectorAll('.portal-activity-group')) group.hidden=![...group.querySelectorAll('.portal-history-row')].some(c=>!c.hidden);
+     for(const b of filters.querySelectorAll('button')) b.setAttribute('aria-pressed',String(b.dataset.service ? b.dataset.service===serviceFilter : b.dataset.filter===filter));
+     count.textContent=groups.filter(x=>!x.card.hidden).length+' bookings shown'; if(reset)list.scrollTop=0;
+     empty.hidden=groups.some(({card})=>!card.hidden);
+   };
+   const empty=element('p','ra-empty','No appointments in this category.'); list.append(empty);
+   const services=element('div','ra-filter-line');
+   services.append(element('span','ra-filter-label','Service'));
+   for(const name of ['All Services','Pet Grooming','Pet Hotel']) {
+     const b=portalButton(name,()=>{serviceFilter=name;apply();},'ra-filter'); b.dataset.service=name; services.append(b);
+   }
+   filters.append(services);
+   const statuses=element('div','ra-filter-line'); statuses.append(element('span','ra-filter-label','Status'));
+   for(const name of ['Upcoming','Pending Payment','History','All']) {
+     const b=portalButton(name==='Upcoming'?'Upcoming & Active':name,()=>{filter=name;apply();},'ra-filter'); b.dataset.filter=name; statuses.append(b);
+   }
+   filters.append(statuses); const count=element('p','ra-filter-count'); count.setAttribute('aria-live','polite'); filters.append(count);
+   panel.insertBefore(filters,list);
+   root.querySelector('.ra-summary')?.remove();
+   const summary=element('div','ra-summary');
+   for(const [label,count] of [['Upcoming appointments',groups.filter(x=>x.kind==='Upcoming').length],['Pending payments',groups.filter(x=>x.kind==='Pending Payment').length],['Past & closed',groups.filter(x=>x.kind==='History').length],['Pickup orders',data.orders.length]]) {
+     const tile=element('div','ra-tile'); tile.append(element('span','',label),element('strong','',String(count))); summary.append(tile);
+   }
+   root.insertBefore(summary,getPortal('#portal-activity-calendar'));
+   list.setAttribute('tabindex','0'); list.setAttribute('aria-label','Scrollable appointments');
+   for(const card of cards) if(open.has(card.dataset.reservationId)) {const detail=card.querySelector('details');if(detail)detail.open=true;}
+   apply(changeFilter); if(!changeFilter)list.scrollTop=scroll;changeFilter=false;
+ };
+})();
+
+
+function remsActivityDialog(title) {
+    const dialog=document.createElement('dialog'); dialog.className='rems-action-dialog';
+    const form=document.createElement('form'); form.method='dialog';
+    form.append(element('h2','',title)); dialog.append(form); document.body.append(dialog);
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    return {dialog,form};
+}
+function remsCancellationDialog(row, hotel = false) {
+    return new Promise(resolve=>{
+        const {dialog,form}=remsActivityDialog('Cancel Reservation');
+        form.append(element('p','',row.id+' | '+row.date+(hotel?' to '+row.checkout:'')+' | '+row.pets.map(p=>p.name).join(', ')));
+        const select=document.createElement('select'); select.required=true;
+        for(const reason of ['', 'Change of schedule','Personal emergency','Pet health concern','Booked by mistake','Other reason']) select.add(new Option(reason||'Choose cancellation reason',reason));
+        select.setAttribute('aria-label','Cancellation reason');
+        const notes=document.createElement('textarea'); notes.placeholder='Additional details (optional)'; notes.maxLength=100; notes.setAttribute('aria-label','Additional details');
+        select.onchange=()=>{notes.required=select.value==='Other reason';notes.placeholder=notes.required?'Additional details (required)':'Additional details (optional)';};
+        const keep=element('button','','Keep Reservation'); keep.type='button'; keep.onclick=()=>dialog.close();
+        const confirm=element('button','rems-action-primary','Confirm Cancellation'); confirm.type='submit';
+        form.append(select,notes,element('p','',hotel?'Cancelling releases the temporary accommodation hold for all pets in this reservation. No real payment was collected.':'Confirmed appointments require at least 24 hours notice. Customer cancellations: verified down payments are non-refundable, subject to applicable law. Test only; no actual money collected.'),keep,confirm);
+        let result=null; form.onsubmit=e=>{e.preventDefault(); if(notes.required&&!notes.value.trim()){notes.setCustomValidity('Enter details');notes.reportValidity();return;} result=select.value+(notes.value.trim()?': '+notes.value.trim():'');dialog.close();}; notes.oninput=()=>notes.setCustomValidity('');
+        dialog.addEventListener('close',()=>resolve(result),{once:true}); dialog.showModal();
+    });
+}
+function remsResubmitDialog(row) {
+    const {dialog,form}=remsActivityDialog('Resubmit Test Payment');
+    form.append(element('p','',row.id),element('p','','Rejection reason: '+(row.rejectionReason||'Not provided')),element('p','','Use fictional data only. Original hold deadline is unchanged.'));
+    const method=document.createElement('select'); method.add(new Option('GCash','gcash'));method.add(new Option('QR Ph','qrph'));method.setAttribute('aria-label','Payment method');
+    const ref=document.createElement('input');ref.required=true;ref.placeholder='TEST-123456';ref.pattern='TEST-[A-Z0-9-]{4,64}';ref.setAttribute('aria-label','Fictional transaction reference');
+    const proof=document.createElement('input');proof.type='file';proof.accept='image/jpeg,image/png';proof.required=true;proof.setAttribute('aria-label','Sample payment image');
+    const error=element('p','','');error.setAttribute('role','alert');
+    const back=element('button','','Cancel');back.type='button';back.onclick=()=>dialog.close();
+    const submit=element('button','rems-action-primary','Resubmit Test Proof');submit.type='submit';form.append(method,ref,proof,error,back,submit);
+    form.onsubmit=async e=>{e.preventDefault();const file=proof.files[0];if(!file||file.size>5242880||!['image/jpeg','image/png'].includes(file.type)){error.textContent='Choose a JPG or PNG up to 5 MB.';return;}submit.disabled=true;back.disabled=true;try{const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});const result=await request('customer_grooming_test',{quotation:{operation:'resubmit',reference:row.id,paymentMethod:method.value,transactionReference:ref.value,paymentProof:encoded}});dialog.close();acceptPortal(result.portal);showPortalPage('history');}catch(e){error.textContent=e.message||'Unable to submit.';submit.disabled=false;back.disabled=false;}};dialog.showModal();
+}
+
+// REMS_HOTEL_PREVIEW_V6: estimates only; no booking or payment submission.
+(() => {
+ const previous=updateBookingSubmit, previousPets=renderBookingPets;
+ const rates={'Extra Small':25000,Small:30000,Medium:40000,Large:50000};
+ const money=n=>new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP'}).format(n/100);
+ const primary=bookingForm.elements.pet, label=primary.closest('label');
+ const calendar=getPortal('#portal-booking').querySelector('.portal-calendar');
+ const slots=getPortal('#booking-slots'), selectedDate=getPortal('#booking-selected-date');
+ const reminder=getPortal('.portal-grace-note');
+ const hotelReminder=element('p','portal-grace-note',reminder?.textContent||'Please arrive within 15 minutes of your scheduled check-in time.');
+ if(!primary||!label||!calendar||!slots||!selectedDate) throw new Error('REMS Hotel: missing booking controls');
+ const fields=getPortal('#portal-hotel-fields');
+ const panel=element('section','rems-hotel-preview rh2'), extra=element('div','rhp-extra'), summary=element('div','rhp-summary');
+ const schedule=element('section','rh2-schedule'); schedule.hidden=true;
+ schedule.append(element('h3','','Check-in time'),element('p','portal-help','Choose your preferred arrival time.')); calendar.append(schedule); schedule.append(hotelReminder);
+ const dropdowns=new Map();
+ function dropdown(select){
+  const wrapper=element('div','rg-dropdown rh2-dropdown'), button=portalButton('',()=>{}, 'rg-dropdown-button'), list=element('div','rg-dropdown-list');
+  button.onclick=null; button.type='button'; list.hidden=true; button.setAttribute('aria-expanded','false');
+  const value=element('span','rg-dropdown-value'), arrow=element('span','rg-dropdown-arrow');button.replaceChildren(value,arrow);
+  if(select===primary){label.after(wrapper);wrapper.append(button,list);}else{select.before(wrapper);wrapper.append(select,button,list);}select.classList.add('rg-native-select');select.tabIndex=-1;
+  const close=()=>{list.hidden=true;button.setAttribute('aria-expanded','false');};
+  const sync=()=>{const p=data.pets.find(p=>p.name===select.value);value.replaceChildren();if(p){const avatar=element('span','rh5-avatar');if(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(p.photo||'')){const img=document.createElement('img');img.src=p.photo;img.alt='';avatar.append(img);}else{avatar.textContent=p.name.slice(0,1);}const info=element('span','rh5-info');info.append(element('strong','',p.name),element('small','',[p.breed,p.size,p.weightKg?p.weightKg+' kg':''].filter(Boolean).join(' / ')));const rate=element('span','rh6-rate',rates[p.size]?money(rates[p.size])+' / night':'Assessment required');value.append(avatar,info,rate,element('span','rh5-change','Change Pet'));}else{value.textContent='Choose your pet';}button.disabled=select.disabled;button.setAttribute('aria-label','Select registered pet: '+value.textContent);};
+  button.addEventListener('click',()=>{if(!list.hidden){close();return;}for(const d of dropdowns.values())d.close();syncChoices();list.replaceChildren();for(const option of select.options){if(!option.value||option.disabled)continue;const item=portalButton(option.textContent,()=>{select.value=option.value;select.dispatchEvent(new Event('change',{bubbles:true}));sync();close();button.focus();},'rg-dropdown-option');item.classList.toggle('is-selected',option.selected);list.append(item);}list.hidden=false;button.setAttribute('aria-expanded','true');list.querySelector('button')?.focus();});
+  wrapper.addEventListener('keydown',e=>{if(e.key==='Escape'){close();button.focus();}if(['ArrowDown','ArrowUp'].includes(e.key)&&!list.hidden){e.preventDefault();const items=[...list.querySelectorAll('button')];const i=items.indexOf(document.activeElement);items[(i+(e.key==='ArrowDown'?1:items.length-1))%items.length]?.focus();}});
+  dropdowns.set(select,{sync,close,wrapper,button,list});sync();return wrapper;
+ }
+ document.addEventListener('click',e=>{for(const d of dropdowns.values())if(!d.wrapper.contains(e.target))d.close();});
+ const mainDrop=dropdown(primary);const mainControl=dropdowns.get(primary);
+ const origin=document.createComment('hotel primary dropdown origin');mainDrop.before(origin);
+ const first=element('div','rh2-pet rh4-first');first.open=true;
+ const firstHeading=element('div','rh5-unused','Choose your pet');const firstBody=element('div','rh2-pet-body');first.append(firstHeading,firstBody);
+ const firstInfo=element('p','portal-help');firstBody.append(firstInfo);
+ const count=element('span','rh6-count');const title=element('div','rh6-title');title.append(element('h3','','Pet Accommodation'),count);
+ function trash(action){const b=portalButton('',action,'rh6-remove');b.type='button';b.title='Remove pet from reservation';b.setAttribute('aria-label',b.title);b.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>';return b;}
+ const firstRemove=trash(()=>{const next=extra.querySelector('.rh2-pet:not(.rh4-first) select');if(next){const value=next.value;dropdowns.delete(next);next.closest('.rh2-pet').remove();primary.value=value;}else{primary.value='';}primary.dispatchEvent(new Event('change',{bubbles:true}));estimate();});firstBody.append(firstRemove);
+ function eligible(p){return p&&['Dog','Cat'].includes(p.species)&&rates[p.size];}
+ function syncChoices(){const controls=[primary,...extra.querySelectorAll('select')];for(const s of controls){const used=new Set(controls.filter(x=>x!==s).map(x=>x.value).filter(Boolean));for(const o of s.options){if(o.value){o.disabled=used.has(o.value)||!eligible(data.pets.find(p=>p.name===o.value));o.hidden=o.disabled;}}}const used=new Set(controls.map(s=>s.value).filter(Boolean));add.disabled=controls.length>=10||controls.some(s=>!s.value)||!data.pets.some(p=>eligible(p)&&!used.has(p.name));}
+
+ function selected(){return [primary.value,...Array.from(extra.querySelectorAll('select'),x=>x.value)].filter(Boolean);}
+ function row(label,value){const r=element('div','rh2-line');r.append(element('span','',label),element('strong','',value));return r;}
+ const review=portalButton('Review Estimated Stay',()=>{
+ const {dialog,form}=remsActivityDialog('Pet Hotel Care Details');
+ form.classList.add('rh-care-form');dialog.classList.add('rh-care-v2');if(!document.getElementById('rh-care-v2-style')){const style=document.createElement('style');style.id='rh-care-v2-style';style.textContent='.rh-care-v2 .rh-care-check{display:grid!important;grid-template-columns:18px minmax(0,1fr)!important;gap:9px;align-items:start}.rh-care-v2 .rh-care-check input{width:16px!important;height:16px!important;margin:3px 0!important;min-height:0!important;padding:0!important}.rh-care-v2 [hidden]{display:none!important}.rh-care-v2 .rh-care-field input{width:100%;box-sizing:border-box}.rh-care-v2 .rh-care-card{display:grid;gap:10px}.rh-care-v2 .rh2-review{background:#a84425;color:white}';document.head.append(style);}
+ document.getElementById('rh-care-v2-style').textContent += '.rh-care-v2 .rh-care-copy{display:grid;gap:8px;padding:12px;border:1px solid #ded2bf;border-radius:9px;background:#f7f2e8;margin:8px 0}.rh-care-v2 .rh-care-copy button{min-height:36px}.rh-care-v2 .rh-care-copy p:empty{display:none}';
+ form.append(element('p','portal-help','Complete care details for each pet before checking your estimate.'));
+ // REMS_HOTEL_CARE_DROPDOWNS_V3
+ const careControls=new Map();
+ function closeCareMenus(){for(const d of careControls.values())d.close();}
+ function enhanceCareSelect(s,title){
+  const wrap=element('div','rh-care-dropdown');s.before(wrap);wrap.append(s);s.hidden=true;s.tabIndex=-1;
+  const trigger=element('button','rh-care-trigger');trigger.type='button';trigger.setAttribute('aria-label',title);trigger.setAttribute('aria-expanded','false');
+  const value=element('span','rh-care-value');trigger.append(value,element('span','rh-care-chevron'));const list=element('div','rh-care-options');list.hidden=true;wrap.append(trigger,list);
+  function close(){list.hidden=true;trigger.setAttribute('aria-expanded','false');}
+  function sync(){value.textContent=s.selectedOptions[0]?.textContent||'Choose option';trigger.classList.toggle('rh-care-placeholder',!s.value);trigger.setAttribute('aria-label',title+': '+value.textContent);}
+  trigger.onclick=()=>{if(!list.hidden){close();return;}closeCareMenus();list.replaceChildren();for(const o of s.options){if(o.disabled||!o.value)continue;const b=element('button','rh-care-option',o.textContent);b.type='button';b.classList.toggle('is-selected',o.selected);b.onclick=()=>{s.value=o.value;s.dispatchEvent(new Event('change',{bubbles:true}));sync();close();trigger.focus();};list.append(b);}list.hidden=false;trigger.setAttribute('aria-expanded','true');(list.querySelector('.is-selected')||list.querySelector('button'))?.focus();};
+  wrap.addEventListener('keydown',e=>{if(e.key==='Escape'&&!list.hidden){e.preventDefault();e.stopPropagation();close();trigger.focus();}else if(['ArrowDown','ArrowUp'].includes(e.key)&&!list.hidden){e.preventDefault();const a=[...list.querySelectorAll('button')];if(a.length)a[(a.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:a.length-1))%a.length].focus();}});
+  s.addEventListener('change',sync);careControls.set(s,{sync,close,trigger});sync();
+ }
+ dialog.addEventListener('click',e=>{if(!e.target.closest('.rh-care-dropdown'))closeCareMenus();});
+ if(!document.getElementById('rh-care-v3-style')){const st=document.createElement('style');st.id='rh-care-v3-style';st.textContent=`
+ .rh-care-v2 .rh-care-profile{display:flex;align-items:center;gap:10px;background:#f3eee2;border-radius:8px;padding:10px;min-width:0}
+ .rh-care-v2 .rh-care-avatar{display:flex;align-items:center;justify-content:center;width:40px;height:40px;flex:0 0 40px;border-radius:50%;overflow:hidden;background:#e9dcc4;color:#a6753c}
+ .rh-care-v2 .rh-care-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+ .rh-care-v2 .rh-care-profile-info{display:grid;gap:3px;min-width:0;line-height:1.35}
+ .rh-care-v2 .rh-care-profile-info strong{font-size:14px;overflow-wrap:anywhere}
+ .rh-care-v2 .rh-care-profile-info small{font-size:12px;color:#79695b;overflow-wrap:anywhere}
+ .rh-care-v2 .rh-care-form{gap:10px!important}
+ .rh-care-v2 .rh-care-form > h2,.rh-care-v2 .rh-care-form > p{margin:0!important}
+ .rh-care-v2 .rh-care-card{gap:9px!important;padding:12px!important;min-width:0}
+ .rh-care-v2 .rh-care-card > h3,.rh-care-v2 .rh-care-card > p{margin:0!important;line-height:1.4}
+ .rh-care-v2 .rh-care-card > h4{margin:7px 0 0!important;line-height:1.4}
+ .rh-care-v2 .rh-care-field{display:grid!important;gap:4px!important;margin:0!important;min-width:0}
+ .rh-care-v2 .rh-care-field[hidden]{display:none!important}
+ .rh-care-v2 .rh-care-field > span{line-height:1.4}
+ .rh-care-v2 .rh-care-dropdown{width:100%;min-width:0;display:grid;gap:4px}
+ .rh-care-v2 .rh-care-trigger{display:flex!important;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:40px;padding:9px 12px!important;margin:0!important;border:1px solid #ded8ce!important;border-radius:6px;background:#fffdf9!important;color:#49372c!important;text-align:left!important;font:inherit;box-sizing:border-box}
+ .rh-care-v2 .rh-care-value{flex:1;min-width:0;overflow-wrap:anywhere}
+ .rh-care-v2 .rh-care-placeholder .rh-care-value{color:#89786b}
+ .rh-care-v2 .rh-care-chevron{width:7px;height:7px;border-right:1.5px solid #79695b;border-bottom:1.5px solid #79695b;transform:rotate(45deg);margin:0 2px 4px;flex:none}
+ .rh-care-v2 .rh-care-trigger[aria-expanded=true] .rh-care-chevron{transform:rotate(225deg);margin-bottom:0}
+ .rh-care-v2 .rh-care-trigger:focus-visible,.rh-care-v2 .rh-care-trigger[aria-expanded=true]{outline:1px solid #a84425;border-color:#a84425!important}
+ .rh-care-v2 .rh-care-options{display:grid;gap:2px;max-height:180px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:4px;border:1px solid #ded8ce;border-radius:7px;background:#fffdf9}
+ .rh-care-v2 .rh-care-option{display:block;width:100%;text-align:left!important;padding:9px 10px!important;margin:0!important;min-height:36px;border:0!important;border-radius:5px;background:transparent!important;color:#49372c!important;font:inherit}
+ .rh-care-v2 .rh-care-option:hover,.rh-care-v2 .rh-care-option:focus-visible,.rh-care-v2 .rh-care-option.is-selected{background:#f1e2c9!important;color:#914521!important}
+ .rh-care-v2 .rh-care-copy{margin:2px 0!important;gap:6px!important;padding:10px!important}
+ .rh-care-v2 .rh-care-check{margin:4px 0!important}
+ `;document.head.append(st);}
+ const inputs=[]; const cards=[]; let step=0;
+ const progress=element('p','portal-help');form.append(progress);
+ for(const name of selected()){
+  const card=element('section','rh-care-card');const pet=data.pets.find(p=>p.name===name);const profile=element('div','rh-care-profile');const avatar=element('span','rh-care-avatar');
+  if(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(pet?.photo||'')){const img=document.createElement('img');img.src=pet.photo;img.alt='';avatar.append(img);}else{avatar.textContent='\uD83D\uDC3E';avatar.setAttribute('aria-hidden','true');}
+  const info=element('div','rh-care-profile-info');info.append(element('strong','',name),element('small','',[pet?.breed,pet?.size,pet?.weightKg?pet.weightKg+' kg':''].filter(Boolean).join(' / ')));profile.append(avatar,info);card.append(profile);
+  function field(title,control){const label=element('label','rh-care-field');label.append(element('span','',title),control);card.append(label);return control;}
+  function select(title,options){const s=document.createElement('select');s.required=true;for(const [v,t] of options)s.add(new Option(t,v));field(title,s);enhanceCareSelect(s,title);return s;}
+  function editableSuggestions(input,title,choices){
+   const wrap=element('div','rh-care-dropdown rh-care-editable');input.before(wrap);const line=element('div','rh-care-editable-line');wrap.append(line);line.append(input);input.setAttribute('aria-label',title);input.autocomplete='off';
+   const toggle=element('button','rh-care-trigger rh-care-edit-toggle');toggle.type='button';toggle.setAttribute('aria-label','Show '+title+' suggestions');toggle.setAttribute('aria-expanded','false');toggle.append(element('span','rh-care-chevron'));line.append(toggle);
+   const list=element('div','rh-care-options');list.hidden=true;wrap.append(list);
+   function close(){list.hidden=true;toggle.setAttribute('aria-expanded','false');}
+   function show(filter=false){closeCareMenus();list.replaceChildren();const query=input.value.toLowerCase();for(const option of choices()){if(filter&&!option.toLowerCase().includes(query))continue;const b=element('button','rh-care-option',option);b.type='button';b.classList.toggle('is-selected',input.value===option);b.onclick=()=>{input.value=option;input.dispatchEvent(new Event('change',{bubbles:true}));close();input.focus();};list.append(b);}if(!list.children.length){close();return;}list.hidden=false;toggle.setAttribute('aria-expanded','true');}
+   toggle.onclick=()=>list.hidden?show():close();input.addEventListener('input',()=>show(true));wrap.addEventListener('keydown',e=>{if(e.key==='Escape'&&!list.hidden){e.preventDefault();e.stopPropagation();close();input.focus();}else if(e.key==='ArrowDown'&&document.activeElement===input){e.preventDefault();show();list.querySelector('button')?.focus();}});wrap.addEventListener('focusout',e=>{if(!wrap.contains(e.relatedTarget))close();});
+   careControls.set(toggle,{close,sync:close,trigger:toggle});
+  }
+  function text(title,max,required=false){const t=document.createElement('input');t.type='text';t.maxLength=max;t.required=required;return field(title,t);}
+  if(inputs.length){
+   const copyBox=element('div','rh-care-copy');
+   const source=document.createElement('select');source.setAttribute('aria-label','Copy feeding details from pet');
+   inputs.forEach((x,i)=>source.add(new Option(x.name,String(i))));source.value=String(inputs.length-1);
+   const copy=element('button','','Copy Feeding Details');copy.type='button';
+   const message=element('p','portal-help');message.setAttribute('role','status');
+   copyBox.append(element('strong','','Same feeding routine?'),source,copy,message);card.append(copyBox);enhanceCareSelect(source,'Copy feeding details from');
+   copy.onclick=()=>{const from=inputs[Number(source.value)];if(!from)return;
+    if(['food','diet','dietDetails','frequency','portion','schedule','feeding'].some(k=>({food,diet,dietDetails,frequency,portion,schedule,feeding})[k].value)&&!window.confirm('Replace the feeding details for '+name+'?'))return;
+    const target={food,diet,dietDetails,frequency,portion,schedule,feeding};
+    for(const key of Object.keys(target))target[key].value=from[key].value;
+    conditional();for(const d of careControls.values())d.sync();declaration.checked=false;message.textContent='Copied from '+from.name+'. Review the portion and instructions for '+name+' before continuing.';
+   };
+  }
+  card.append(element('h4','','Feeding requirements'));
+  const food=select('Food arrangement *',[['','Choose arrangement'],['own','I will provide food'],['request','Request food arrangement']]);
+  const diet=select('Food type *',[['','Choose food type'],['dry','Dry food'],['wet','Wet food'],['mixed','Mixed food'],['special','Special diet'],['other','Other']]);
+  const dietDetails=text('Specify diet',80);const frequency=select('Feeding frequency *',[['','Choose frequency'],['1','Once a day'],['2','Twice a day'],['3','Three times a day'],['custom','Custom schedule']]);
+  const portion=text('Portion per meal *',80,true);portion.placeholder='e.g. 50 grams';
+  const schedule=text('Feeding schedule',100);schedule.placeholder='Select or enter feeding times';
+  portion.placeholder='Select or enter portion';
+  editableSuggestions(portion,'portion',()=>['25 grams','50 grams','75 grams','100 grams','150 grams','200 grams','1/4 cup','1/2 cup','3/4 cup','1 cup','1 1/2 cups','2 cups']);
+  editableSuggestions(schedule,'feeding schedule',()=>({'1':['7:00 AM','8:00 AM','12:00 PM','5:00 PM','6:00 PM'],'2':['7:00 AM and 5:00 PM','8:00 AM and 6:00 PM','9:00 AM and 7:00 PM'],'3':['7:00 AM, 12:00 PM and 5:00 PM','8:00 AM, 1:00 PM and 6:00 PM']}[frequency.value]||[]));
+  frequency.addEventListener('change',()=>{schedule.value='';});
+  const feeding=document.createElement('textarea');feeding.maxLength=150;feeding.rows=2;field('Additional feeding instructions (optional)',feeding);
+  card.append(element('h4','','Health and special care'));
+  const health=select('Health condition *',[['','Choose condition'],['healthy','No known health concerns'],['concern','Has health concerns'],['medication','Taking medication'],['unsure','Not sure']]);
+  const healthDetails=text('Health details',200);const care=document.createElement('textarea');care.maxLength=500;care.rows=2;field('Special care instructions (optional)',care);
+  const declaration=document.createElement('input');declaration.type='checkbox';declaration.required=true;const check=element('label','rh-care-check');check.append(declaration,element('span','','I confirm that the health and care information is complete and accurate.'));card.append(check);
+  function conditional(){for(const [c,show] of [[dietDetails,['special','other'].includes(diet.value)],[healthDetails,!!health.value&&health.value!=='healthy']]){c.closest('label').hidden=!show;c.required=show;if(!show)c.value='';}schedule.required=frequency.value==='custom';}
+  card.addEventListener('change',conditional);conditional();
+  inputs.push({name,food,feeding,health,care,declaration,diet,dietDetails,frequency,portion,schedule,healthDetails});cards.push(card);form.append(card);
+ }
+ const notice=element('p','portal-help');notice.setAttribute('role','status');const next=element('button','rh2-review','Continue');next.type='submit';const close=element('button','','Back');close.type='button';close.onclick=()=>dialog.close();const back=element('button','','Previous pet');back.type='button';back.onclick=()=>{step--;showStep();};form.append(notice,back,next,close);
+ form.noValidate=true;function showStep(){closeCareMenus();dialog.scrollTop=0;cards.forEach((c,i)=>{c.hidden=i!==step;});progress.textContent='Pet '+(step+1)+' of '+cards.length;back.hidden=step===0;next.textContent=step===cards.length-1?'Check Estimated Stay':'Continue';}showStep();
+ function carePayload(x){return {pet:x.name,food:x.food.value,feeding:x.feeding.value,health:x.health.value,care:x.care.value,declaration:x.declaration.checked,diet:x.diet.value,dietDetails:x.dietDetails.value,frequency:x.frequency.value,portion:x.portion.value,schedule:x.schedule.value,healthDetails:x.healthDetails.value};}
+ form.addEventListener('submit',async e=>{e.preventDefault();for(const c of cards[step].querySelectorAll('input,select,textarea')){if(careControls.has(c)){if(!c.checkValidity()){notice.textContent='Please select '+careControls.get(c).trigger.getAttribute('aria-label').split(':')[0].replace(' *','')+'.';careControls.get(c).trigger.focus();return;}}else if(!c.reportValidity())return;}notice.textContent='';if(step<cards.length-1){step++;showStep();return;}next.disabled=true;notice.textContent='Checking availability and rates...';try{const result=await request('customer_hotel_quote',{quotation:{date,checkout:hotelRangeEnd(),time,pets:inputs.map(carePayload)}});const q=result.quotation;const output=element('div','rh-review-content');
+const schedule=element('section','rh-review-panel');schedule.append(element('small','','Reservation under'),element('h3','',q.customer||'Registered customer'));
+const dates=element('div','rh-review-dates');for(const [label,value,extra] of [['Check-in',date,time],['Check-out',hotelRangeEnd(),'']]){const cell=element('div','rh-review-date');cell.append(element('small','',label),element('strong','',portalDateObject(value).toLocaleDateString('en-PH',{month:'long',day:'numeric',year:'numeric'})));if(extra)cell.append(element('small','',extra));dates.append(cell);}schedule.append(dates,element('p','',q.nights+' night(s) · '+q.pets.length+' pet(s)'));output.append(schedule,element('h3','','Pet accommodation'));
+for(const p of q.pets){const pet=data.pets.find(x=>x.name===p.name);const card=element('section','rh-review-pet');const top=element('div','rh-review-pet-top');const avatar=element('span','rh-care-avatar');if(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(pet?.photo||'')){const img=document.createElement('img');img.src=pet.photo;img.alt='';avatar.append(img);}else{avatar.textContent='🐾';avatar.setAttribute('aria-hidden','true');}const info=element('div','rh-review-info');info.append(element('strong','',p.name),element('small','',[pet?.breed,p.size,pet?.weightKg?pet.weightKg+' kg':''].filter(Boolean).join(' · ')),element('small','',money(p.rate)+' × '+q.nights+' nights'));top.append(avatar,info,element('strong','',money(p.subtotal)));const details=document.createElement('details');details.append(element('summary','','View care details'));for(const [label,value] of [['Food arrangement',p.food==='own'?'Customer-provided food':'Arrangement requested'],['Food type',p.diet],['Diet details',p.dietDetails],['Meals per day',p.frequency],['Portion',p.portion],['Schedule',p.schedule],['Feeding notes',p.feeding],['Health',p.health==='healthy'?'No known health concerns':p.health],['Health details',p.healthDetails],['Special care',p.care]])if(value)details.append(row(label,value));card.append(top,details);output.append(card);}
+const payment=element('section','rh-review-panel');payment.append(element('h3','','Payment summary'),row('Estimated accommodation total',money(q.total)),row('Proposed 50% down payment',money(q.downPayment)),row('Remaining balance',money(q.remaining)),element('small','','Additional services are not included. Rates and cage suitability are provisional.'));output.append(payment,element('p','portal-help','Test mode: a temporary hold is not a confirmed booking. No real payment is collected.'));
+const agreement=document.createElement('input');agreement.type='checkbox';const label=element('label','rh-care-check');label.append(agreement,element('span','','I agree to a temporary 30-minute test hold. No real booking or payment is made.'));const hold=element('button','rh2-review','Continue to Payment');hold.type='button';hold.disabled=true;agreement.onchange=()=>hold.disabled=!agreement.checked;const status=element('p','portal-help');status.setAttribute('role','status');const payload={date,checkout:hotelRangeEnd(),time,pets:inputs.map(carePayload),developmentTest:true,agreement:true};hold.onclick=()=>{const panel=element('div','rh-review-content');const method=document.createElement('select');for(const [v,l] of [['cash','Cash - pay at store'],['gcash','GCash'],['qrph','QR Ph']]){const o=document.createElement('option');o.value=v;o.textContent=l;method.append(o);}method.setAttribute('aria-label','Payment method');const ref=document.createElement('input');ref.placeholder='TEST-12345';ref.setAttribute('aria-label','Fictional transaction reference');const file=document.createElement('input');file.type='file';file.accept='image/jpeg,image/png';file.setAttribute('aria-label','Test proof image');const online=element('div','rh-review-panel');online.append(element('p','','Official merchant QR is not configured. Use fictional references and sample images only.'),element('label','','Transaction reference'),ref,element('label','','Test proof (JPG or PNG, max 5 MB)'),file);const msg=element('p','portal-help');msg.setAttribute('role','status');const submit=element('button','rh2-review','Reserve in Test Mode');submit.type='button';const backPay=element('button','rh-review-back','Back');backPay.type='button';const sync=()=>{online.hidden=method.value==='cash';submit.textContent=online.hidden?'Reserve in Test Mode':'Submit Test Proof';};method.onchange=sync;sync();panel.append(element('h3','','Payment summary'),row('Accommodation total',money(q.total)),row('Required down payment (50%)',money(q.downPayment)),row('Remaining balance',money(q.remaining)),element('p','portal-help','TEST MODE ONLY. Do not send money. Hold expires within 30 minutes.'),element('label','','Payment method'),method,online,msg);enhanceCareSelect(method,'Payment method');const payTrigger=careControls.get(method).trigger;const payFooter=element('div','rh-review-footer');payFooter.append(backPay,submit);backPay.onclick=()=>{form.replaceChildren(heading,output,footer);dialog.scrollTop=0;};form.replaceChildren(element('h2','','Reservation Payment'),panel,payFooter);dialog.scrollTop=0;submit.onclick=async()=>{if(saving)return;saving=true;submit.disabled=true;backPay.disabled=true;method.disabled=true;payTrigger.disabled=true;closeCareMenus();ref.disabled=true;file.disabled=true;try{const payment={...payload,paymentMethod:method.value};if(method.value!=='cash'){payment.transactionReference=ref.value.trim().toUpperCase();if(!/^TEST-[A-Z0-9-]{4,64}$/.test(payment.transactionReference))throw new Error('Enter a fictional TEST- reference.');const f=file.files[0];if(!f||f.size>5242880||!['image/jpeg','image/png'].includes(f.type))throw new Error('Choose a JPG or PNG sample image up to 5 MB.');payment.paymentProof=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Cannot read sample image.'));reader.readAsDataURL(f);});}const result=await request('customer_hotel_hold',{quotation:payment});const r=result.reservation;if(result.portal)acceptPortal(result.portal);remsSelectActivityFilters('Pending Payment','Pet Hotel');form.classList.remove('rh-review-form');close.classList.remove('rh-review-back');close.textContent='Close';close.onclick=()=>dialog.close();form.replaceChildren(element('h2','','Test Reservation Created'),element('p','','Reference: '+r.id),element('p','','Status: '+r.status),element('p','','Expires: '+new Intl.DateTimeFormat('en-PH',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Manila'}).format(new Date(r.expiresAt))),element('p','portal-help','No real booking or payment. This test hold releases at expiry.'),portalButton('View in My Activity',()=>{dialog.close();remsSelectActivityFilters('Pending Payment','Pet Hotel');showPortalPage('history');refreshPortal();},'rh2-review'),close);}catch(err){msg.textContent=err.message;}finally{saving=false;submit.disabled=false;backPay.disabled=false;method.disabled=false;payTrigger.disabled=false;ref.disabled=false;file.disabled=false;}};};const heading=element('h2','','Review Reservation');const footer=element('div','rh-review-footer');close.textContent='Back';close.classList.add('rh-review-back');close.onclick=()=>{form.classList.remove('rh-review-form');form.replaceChildren(element('h2','','Pet Hotel Care Details'),progress,...cards,notice,back,next,close);close.classList.remove('rh-review-back');close.onclick=()=>dialog.close();showStep();};footer.append(label,status,close,hold);form.classList.add('rh-review-form');form.replaceChildren(heading,output,footer);dialog.scrollTop=0;}catch(err){notice.textContent=err.message;}finally{next.disabled=false;}});
+ dialog.showModal();},'rh2-review');
+ function estimate(){
+  const names=selected(), pets=names.map(n=>data.pets.find(p=>p.name===n));
+  const nights=date&&hotelRangeEnd()?Math.round((portalDateObject(hotelRangeEnd())-portalDateObject(date))/86400000):0;
+  const valid=names.length>0&&new Set(names).size===names.length&&pets.every(p=>p&&['Dog','Cat'].includes(p.species)&&rates[p.size]);
+  const days=(data.hotelDays||[]).filter(d=>d.date>=date&&d.date<hotelRangeEnd());
+  const available=nights>0&&hotelNightsAvailable(data.hotelDays||[],date,hotelRangeEnd(),data.hotelMaxCheckoutDate,10)&&days.every(d=>d.remaining>=names.length);
+  const total=valid&&nights>0?pets.reduce((n,p)=>n+rates[p.size]*nights,0):0;
+  const fmt=d=>d?dayFormat.format(portalDateObject(d)):'Select date';
+  const arrival=time?time.replace(/^(\d{2}):(\d{2})$/,(_,h,m)=>(Number(h)%12||12)+':'+m+(Number(h)>=12?' PM':' AM')):'Select time';
+  const dates=element('div','rh4-dates');for(const [title,value,detail] of [['Check-in',fmt(date),arrival],['Check-out',fmt(hotelRangeEnd()),'']]){const tile=element('div','rh4-date');tile.append(element('span','',title),element('strong','',value),element('small','',detail));dates.append(tile);}
+  summary.replaceChildren(element('h3','','Your stay summary'),dates,element('p','rh4-duration',Math.max(0,nights)+' night(s) / '+names.length+' pet(s)'),element('h4','','Accommodation charges'));
+  const charges=element('div','rh5-charges');summary.append(charges);for(const p of pets)if(p){const charge=row(p.name,rates[p.size]&&nights>0?money(rates[p.size]*nights):'--');charge.firstChild.append(element('small','rh4-rate',p.size+' / '+(rates[p.size]?money(rates[p.size])+' x '+Math.max(0,nights)+' nights':'Assessment required')));charges.append(charge);}
+  summary.append(element('hr'),row('Estimated total',valid&&nights>0?money(total):'--'),row('50% down payment',valid&&nights>0?money(total/2):'--'),row('Remaining balance',valid&&nights>0?money(total/2):'--'),element('p','portal-help',!valid?'Select distinct eligible dogs or cats.':!available?'Select dates with enough nightly capacity.':'Estimated availability: '+Math.min(...days.map(d=>d.remaining))+' accommodations across your stay. Subject to confirmation.'));
+  review.disabled=!valid||!available||!time||saving||!data.ready||data.pausedModules.includes('booking');
+  const p0=data.pets.find(p=>p.name===primary.value);firstHeading.textContent=p0?p0.name+' / '+p0.size+' / '+(rates[p0.size]?money(rates[p0.size])+' per night':'Assessment required'):'Choose your pet';firstInfo.textContent=p0?[p0.species,p0.breed,p0.weightKg?p0.weightKg+' kg':'',p0.size].filter(Boolean).join(' / '):'';count.textContent=names.length+' pet(s) selected';firstRemove.hidden=!primary.value;syncChoices();
+  for(const [s,d] of dropdowns){d.sync();if(s!==primary){}}
+ }
+ const add=portalButton('+ Add Another Pet',()=>{if(extra.children.length>=10)return;const card=element('div','rh2-pet');for(const c of extra.querySelectorAll('details'))c.open=false;card.open=true;const heading=element('div','rh5-unused','Select another pet');const body=element('div','rh2-pet-body');const s=document.createElement('select');s.add(new Option('Choose your pet',''));for(const p of data.pets)s.add(new Option(p.name,p.name));const remove=trash(()=>{dropdowns.delete(s);card.remove();estimate();});body.append(s,remove);card.append(heading,body);extra.append(card);dropdown(s);s.addEventListener('change',estimate);estimate();},'rh2-add');
+ extra.append(first);panel.append(title,element('p','portal-help rh6-description','Standard accommodation / One pet per cage'),extra,add,summary,review,element('p','portal-help','Development estimate only. Rates and cage suitability require approval.'));fields.append(panel);
+ const movable=[fields.querySelector('.hotel-range-summary'),getPortal('#hotel-range-reset'),fields.querySelector('.portal-stay-summary')].filter(Boolean);const anchors=movable.map(n=>{const a=document.createComment('hotel schedule origin');n.before(a);return a;});function layout(){const hotel=isHotelBooking();panel.hidden=!hotel;schedule.hidden=!hotel;mainDrop.hidden=!hotel;mainControl.button.hidden=!hotel;primary.classList.toggle('rg-native-select',hotel);primary.tabIndex=hotel?-1:0;label.classList.toggle('rh2-primary',hotel);if(reminder)reminder.classList.toggle('rh3-hide-reminder',hotel);if(hotel){for(const n of movable)schedule.append(n);firstBody.prepend(mainDrop);getPortal('#booking-pet-details').classList.add('rh4-hide');schedule.insertBefore(selectedDate,hotelReminder);schedule.insertBefore(slots,hotelReminder);selectedDate.textContent=date?dayFormat.format(portalDateObject(date)):'Select a check-in date';for(const b of slots.querySelectorAll('button')){const m=b.textContent.match(/^(\d{1,2}):(\d{2})$/);if(m)b.textContent=(Number(m[1])%12||12)+':'+m[2]+(Number(m[1])>=12?' PM':' AM');}getPortal('#portal-book').disabled=true;getPortal('#portal-book').hidden=true;estimate();}else{movable.forEach((n,i)=>anchors[i].after(n));origin.after(mainDrop);getPortal('#booking-pet-details').classList.remove('rh4-hide');for(const o of primary.options){o.disabled=false;o.hidden=false;}mainControl.close();getPortal('#portal-book').hidden=false;}}
+ updateBookingSubmit=function(){previous();layout();};renderBookingPets=function(){previousPets();mainControl.sync();};bookingForm.addEventListener('change',()=>{if(isHotelBooking())estimate();});updateBookingSubmit();
+})();
+
+/* REMS_HOTEL_REVIEW_V1 */
+(()=>{const st=document.createElement('style');st.textContent=`
+.rh-care-v2 .rh-review-form{display:flex!important;flex-direction:column;gap:12px!important;max-height:76vh;min-height:0;overflow:hidden}
+.rh-care-v2 .rh-review-form h2,.rh-care-v2 .rh-review-form h3,.rh-care-v2 .rh-review-form p{margin:0!important}
+.rh-care-v2 .rh-review-content{display:grid;gap:10px;overflow-y:auto;min-height:0;padding:0 4px 4px 0;scrollbar-width:thin}
+.rh-care-v2 .rh-review-panel,.rh-care-v2 .rh-review-pet{display:grid;gap:8px;padding:12px;border:1px solid #e0d7c9;border-radius:8px;background:#f5f0e5}
+.rh-care-v2 .rh-review-pet{background:#fffdf9}.rh-care-v2 .rh-review-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.rh-care-v2 .rh-review-date{display:grid;gap:3px;padding:8px;background:#fffdf9;border:1px solid #e0d7c9;border-radius:6px}
+.rh-care-v2 .rh-review-pet-top{display:flex;align-items:center;gap:8px}.rh-care-v2 .rh-review-info{display:grid;gap:3px;flex:1;min-width:0}.rh-care-v2 .rh-review-content small{color:#79695b}.rh-care-v2 .rh-review-pet details{font-size:.9em;overflow-wrap:anywhere}.rh-care-v2 .rh-review-pet summary{cursor:pointer;color:#914521}.rh-care-v2 .rh-review-footer{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none}.rh-care-v2 .rh-review-footer label,.rh-care-v2 .rh-review-footer p{grid-column:1/-1}.rh-care-v2 .rh-review-footer p:empty{display:none}.rh-care-v2 .rh-review-footer button{margin:0!important;width:100%;min-height:40px}.rh-care-v2 .rh-review-back{background:#fffdf9!important;color:#49372c!important;border:1px solid #ded2bf!important}
+`;document.head.append(st);})();
+
+/* REMS_HOTEL_EDITABLE_FEEDING_V1 */
+(()=>{const st=document.createElement('style');st.textContent=`
+.rh-care-v2 .rh-care-editable-line{display:flex;align-items:stretch;gap:4px;min-width:0}
+.rh-care-v2 .rh-care-editable-line input{flex:1;min-width:0;width:0!important;margin:0!important}
+.rh-care-v2 .rh-care-editable-line .rh-care-edit-toggle{width:38px!important;flex:0 0 38px;justify-content:center;padding:8px!important}
+.rh-care-v2 .rh-care-trigger:disabled{opacity:.6;cursor:not-allowed}
+`;document.head.append(st);})();
+
+
+/* REMS_HOTEL_ACTIVITY_V1 — uses the existing My Activity palette and scrollable list. */
+(()=>{const st=document.createElement('style');st.textContent=`
+#portal-history .ra-hotel-reservation{display:grid;gap:10px}
+#portal-history .ra-hotel-owner{display:grid;gap:2px}
+#portal-history .ra-hotel-owner small,#portal-history .ra-hotel-date small,#portal-history .ra-hotel-line small{display:block;color:#79695b;font-size:.76rem}
+#portal-history .ra-hotel-owner b{font-size:1.04rem;color:#49372c}
+#portal-history .ra-hotel-ref{margin:0;font-size:.79rem}
+#portal-history .ra-hotel-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#portal-history .ra-hotel-date{display:grid;gap:4px;padding:9px;background:#faf6ef;border:1px solid #e8ded0;border-radius:8px;font-size:.82rem;min-width:0}
+#portal-history .ra-hotel-date b{font-size:.85rem;line-height:1.35}
+#portal-history .ra-hotel-pets{display:grid;gap:0;border-top:1px solid #e8ded0;border-bottom:1px solid #e8ded0}
+#portal-history .ra-hotel-line{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:8px 0;font-size:.83rem}
+#portal-history .ra-hotel-line>div{min-width:0}
+#portal-history .ra-hotel-line>b{flex-shrink:0;text-align:right;max-width:55%;overflow-wrap:anywhere}
+#portal-history .ra-hotel-pets .ra-hotel-line+.ra-hotel-line{border-top:1px solid #eee7dc}
+#portal-history .ra-hotel-total{padding:0;font-weight:600;color:#49372c}
+#portal-history .ra-hotel-reservation details{margin:0}
+#portal-history .ra-hotel-care{border-top:1px solid #e5d9c8;padding-top:8px;margin-top:8px}
+#portal-history .ra-hotel-care h4{font-size:.86rem;margin:0 0 5px}
+#portal-history .ra-hotel-clock{background:#faedcf;color:#815317;padding:7px 9px;border-radius:7px;margin:0;font-weight:600}
+#portal-history .ra-hotel-cancel{justify-self:start;margin:0}
+@media(max-width:420px){#portal-history .ra-hotel-dates{grid-template-columns:minmax(0,1fr)}}
+`;document.head.append(st);})();

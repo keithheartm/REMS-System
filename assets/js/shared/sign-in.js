@@ -1,4 +1,4 @@
-﻿/* Public authentication dialog behavior for login, administrator setup and customer registration. */
+/* Public authentication dialog behavior for login, administrator setup and customer registration. */
 
 const auth = document.querySelector('#auth');
 const form = document.querySelector('#auth-form');
@@ -15,6 +15,18 @@ let busy = false;
 // Switches the public authentication dialog between sign-in, setup and customer registration modes.
 function openAuth(mode) {
     const signup = mode === 'customer_signup';
+
+    auth.classList.toggle('signup-mode', signup);
+
+    const agreements = document.querySelector('#signup-agreements');
+
+    agreements.hidden = !signup;
+
+    for (const field of agreements.querySelectorAll('input')) {
+        field.disabled = !signup;
+        field.required = signup;
+        field.checked = false;
+    }
     const setup = mode === 'setup';
     const newAccount = setup || signup;
     const recovering = mode === 'recovery';
@@ -25,9 +37,11 @@ function openAuth(mode) {
     if (adminSetup) adminSetup.hidden = mode !== 'login';
     document.querySelector('#customer-auth-toggle').textContent = newAccount ? 'Back to Sign In' : 'Create account';
     document.querySelector('#customer-signup-fields').hidden = !signup;
-    for (const field of [form.elements.full_name, form.elements.email]) {
+    for (const field of document.querySelectorAll(
+        '#customer-signup-fields input'
+    )) {
         field.disabled = !signup;
-        field.required = signup;
+        field.required = signup && field.name !== 'middle_name';
     }
     recovery.hidden = !recovering;
     document.querySelector('#password-confirmation').hidden = !newAccount;
@@ -42,7 +56,7 @@ function openAuth(mode) {
     submit.disabled = auth.dataset.unavailable === 'true';
     error.textContent = submit.disabled ? 'Sign-in is temporarily unavailable. Check the Laragon PHP logs.' : '';
     title.textContent = setup ? 'Create Admin Account' : signup ? 'Create Customer Account' : recovering ? 'Forgot your password?' : 'Welcome Back!';
-    intro.textContent = newAccount ? 'Choose a username and a password with at least 12 characters.' :
+    intro.textContent = signup ? 'Complete your information to create your account.' : newAccount ? 'Choose a username and a password with at least 12 characters.' :
         recovering ? 'Need help signing in?' : 'Sign in to your account to continue.';
     if (!auth.open) auth.showModal();
     (recovering ? back : form.elements.username).focus();
@@ -61,6 +75,24 @@ auth.addEventListener('close', () => form.reset());
 form.addEventListener('submit', async event => {
     event.preventDefault();
     if (busy || submit.disabled || form.hidden) return;
+    if (form.elements.action.value === 'customer_signup') {
+        const email = form.elements.email.value.trim().toLowerCase();
+        const confirmEmail = form.elements.confirm_email.value.trim().toLowerCase();
+
+        if (email !== confirmEmail) {
+            error.textContent = 'Email addresses do not match.';
+            form.elements.confirm_email.focus();
+            return;
+        }
+    }
+
+    if (!confirmation.disabled &&
+        form.elements.password.value !== confirmation.value) {
+        error.textContent = 'Passwords do not match.';
+        confirmation.focus();
+        return;
+    }
+
     busy = true;
     submit.disabled = true;
     error.textContent = '';
@@ -76,6 +108,98 @@ form.addEventListener('submit', async event => {
         error.textContent = 'Could not reach the server. Check Laragon and try again.';
     } finally {
         busy = false;
-        submit.disabled = false;
+        submit.disabled = auth.dataset.unavailable === 'true';
     }
 });
+
+
+// Show password requirement only during customer signup.
+(() => {
+    const hint = document.querySelector('#password-requirement');
+    const authForm = hint?.closest('form');
+
+    if (!authForm) return;
+
+    const syncHint = () => {
+        hint.style.display =
+            authForm.elements.action.value === 'customer_signup'
+                ? 'block'
+                : 'none';
+    };
+
+    const observer = new MutationObserver(syncHint);
+
+    observer.observe(authForm.elements.action, {
+        attributes: true,
+        attributeFilter: ['value']
+    });
+
+    syncHint();
+})();
+
+// Restrict customer registration mobile number.
+(() => {
+    const phone = document.querySelector(
+        '#customer-signup-fields input[name="phone"]'
+    );
+
+    if (!phone) return;
+
+    phone.addEventListener('input', () => {
+        phone.value = phone.value
+            .replace(/[^0-9]/g, '')
+            .slice(0, 11);
+    });
+})();
+
+// Registration policy previews.
+(() => {
+    const dialog = document.querySelector('#signup-policy-dialog');
+    const title = document.querySelector('#signup-policy-title');
+    const content = document.querySelector('#signup-policy-content');
+
+    if (!dialog) return;
+
+    const policies = {
+        privacy: {
+            title: 'Privacy Policy',
+            paragraphs: [
+                'Your account information is collected to manage your customer account, pet records, bookings and reservations.',
+                'Your registered contact information may be used to communicate with you about your transactions and appointments.',
+                'Contact the shop to request corrections to your personal information or ask about how your information is handled.'
+            ]
+        },
+        terms: {
+            title: 'Terms and Conditions',
+            paragraphs: [
+                'Customers must provide accurate account and pet information.',
+                'Customers must be the owner or authorized caretaker of the pets they register.',
+                'Bookings are subject to shop availability and confirmation.',
+                'Applicable service charges and booking conditions will be presented before confirmation.'
+            ]
+        }
+    };
+
+    document.querySelectorAll('[data-signup-policy]').forEach(button => {
+        button.addEventListener('click', () => {
+            const policy = policies[button.dataset.signupPolicy];
+
+            if (!policy) return;
+
+            title.textContent = policy.title;
+
+            content.replaceChildren(
+                ...policy.paragraphs.map(text => {
+                    const p = document.createElement('p');
+                    p.textContent = text;
+                    return p;
+                })
+            );
+
+            dialog.showModal();
+        });
+    });
+
+    document.querySelector('#signup-policy-close')
+        .addEventListener('click', () => dialog.close());
+})();

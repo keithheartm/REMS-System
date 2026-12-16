@@ -1,13 +1,13 @@
 /* Dashboard summaries, the staff appointment views and sales reports. It reads shared shop records, manages filters and renders report charts. */
 
-const operationKey = 'rems-demo-operations';
-const shopKey = 'rems-demo-shop';
+const operationKey = 'rems-demo-operations' + (admin.dataset.workspace === 'shop' ? '' : ':' + admin.dataset.workspace);
+const shopKey = 'rems-demo-shop' + (admin.dataset.workspace === 'shop' ? '' : ':' + admin.dataset.workspace);
 const scheduleName = 'Grooming & Pet Hotel';
 const staffName = 'User Management';
 const serviceTypes = ['Grooming', 'Pet Hotel Check-in'];
 const bookingStatuses = ['Scheduled', 'Completed', 'Cancelled'];
 const bookingFilterStatuses = ['Pending', 'Scheduled', 'Checked in', 'Completed', 'Rejected', 'Cancelled', 'Cancelled - No-show', 'Request expired'];
-const staffRoles = ['Administrator', 'Manager', 'Staff'];
+const staffRoles = ['Cashier', 'Inventory Staff', 'Booking Staff'];
 // The operation configuration lists each page’s columns, filters and form fields.
 const sections = {
     Pets: {
@@ -86,6 +86,11 @@ try {
 
 
 
+// Isolated workspaces never display sample or browser-cached operational records.
+if (admin.dataset.workspace && admin.dataset.workspace !== 'shop') {
+    products = [];
+    records = Object.fromEntries(Object.keys(records).map(key => [key, []]));
+}
 const pesos = value => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(value);
 const dateFormat = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' });
 const localDate = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Manila' });
@@ -732,7 +737,37 @@ function renderPetCards(entries) {
 }
 
 // Renders the appropriate record or report columns and attaches receipt downloads where available.
+// REMS_ADMIN_APPOINTMENT_VIEW_ONLY_V1
 function renderOperationTable(entries, config) {
+    renderOperationTableContent(entries, config);
+    if (admin.dataset.role !== 'admin' || activeOperation !== scheduleName) return;
+
+    const head = retail('#operations-head');
+    const rows = retail('#operations-rows');
+    const lastHeader = head.rows[0]?.cells[head.rows[0].cells.length - 1];
+    if (lastHeader?.textContent.trim() !== 'Actions') return;
+
+    Array.from(rows.rows).forEach((row, position) => {
+        const cell = row.cells[row.cells.length - 1];
+        if (!cell || !entries[position]) return;
+        const controls = Array.from(cell.querySelectorAll('button, a, input[type="button"], input[type="submit"]'));
+        const view = controls.find(control =>
+            [control.textContent, control.getAttribute('aria-label'), control.title, control.value]
+                .some(label => /^view(?:\b|$)/i.test(String(label ?? '').trim()))
+        );
+        if (view) {
+            for (const control of controls) if (control !== view) control.remove();
+        } else {
+            const index = entries[position].index;
+            if (Number.isInteger(index)) {
+                const button = retailButton('View', () => openOperation('view', index), 'plain');
+                cell.replaceChildren(button);
+            }
+        }
+    });
+}
+
+function renderOperationTableContent(entries, config) {
     const head = retail('#operations-head');
     const rows = retail('#operations-rows');
     head.replaceChildren();
@@ -979,12 +1014,35 @@ function petPhotoField(photo, view) {
 
 // Fills the shared operation dialog and selects role-appropriate view, edit or appointment attendance controls.
 function openOperation(mode, index = -1) {
+    if (admin.dataset.role === 'staff' && admin.dataset.staffRole === 'booking' && activeOperation === 'Pets' && mode !== 'view') {
+        operationMessage.textContent = 'Pet profiles are read-only for Booking Staff.';
+        return;
+    }
+    if (admin.dataset.role === 'admin' && activeOperation === scheduleName && mode !== 'view') {
+        operationMessage.textContent = 'Appointments are managed by authorized Booking Staff.';
+        return;
+    }
     const config = sections[activeOperation];
     const entry = records[activeOperation][index];
     if (mode !== 'view' && (isStaff ? activeOperation !== 'Pets' : activeOperation === 'Pets')) return;
     const view = mode === 'view';
     editingRecord = index;
-    retail('#operation-dialog-title').textContent = { view: 'View ', edit: 'Edit ', add: 'Add ' }[mode] + config.noun;
+    const actionTitle = { view: 'View ', edit: 'Edit ', add: 'Add ' }[mode];
+    let dialogTitle = config.noun;
+
+    if (activeOperation === scheduleName && entry) {
+        const serviceIndex = config.fields.findIndex(field =>
+            /^(service|service type|booked service|type of service|appointment type)$/i.test(field.label.trim())
+        );
+
+        const service = serviceIndex >= 0
+            ? String(entry[serviceIndex] ?? '').trim()
+            : '';
+
+        if (service) dialogTitle = service + ' Booking';
+    }
+
+    retail('#operation-dialog-title').textContent = actionTitle + dialogTitle;
     operationError.textContent = '';
     const fields = config.fields.map((field, position) => {
         const wrapper = retailNode('label', field.type === 'textarea' ? 'operation-wide' : '', field.label + (field.optional ? ' (optional)' : ''));
@@ -2229,6 +2287,10 @@ function resetOperations() {
 }
 
 operationAction.addEventListener('click', () => {
+    if (activeOperation === staffName) {
+        document.querySelector('#open-staff-account')?.click();
+        return;
+    }
     if (activeOperation === 'Reports') exportSales();
     else if (activeOperation === scheduleName && !records.Pets.length) operationMessage.textContent = 'Add a pet on the Pets page before scheduling an appointment.';
     else if (activeOperation === 'Pets' && !records.Customers.length) operationMessage.textContent = 'Add an owner on the Customers page before adding a pet.';
@@ -2293,7 +2355,8 @@ document.addEventListener('rems:section', event => {
     retail('#operations-intro').textContent = bookingPage && isStaff ? 'View customer bookings, newest confirmed appointments first.' : bookingPage ? 'Manage appointment requests from the customer portal.' : config.description;
     operationAction.textContent = report ? 'Export Excel' : '+ ' + (activeOperation === scheduleName ? 'Schedule Appointment' : 'Add ' + config.noun);
     exportSalesPdfButton.hidden = !report;
-    operationAction.hidden = isStaff ? activeOperation !== 'Pets' : activeOperation === 'Pets';
+    operationAction.hidden = (isStaff && admin.dataset.staffRole === 'booking' && activeOperation === 'Pets') || activeOperation === staffName || activeOperation === scheduleName ||
+        (isStaff ? activeOperation !== 'Pets' : activeOperation === 'Pets');
     operationAction.disabled = false;
     operationSearch.placeholder = config.search;
     operationSearch.setAttribute('aria-label', config.search);
@@ -2304,3 +2367,426 @@ document.addEventListener('rems:section', event => {
     if (!report) renderOperationFilter();
     renderOperation();
 });
+
+// REMS_BOOKING_UI_DEFERRED_V1
+document.addEventListener('DOMContentLoaded', () => {
+// REMS_BOOKING_STAFF_TEST_V1 - existing Booking and Grooming & Pet Hotel tabs.
+if (isStaff && admin.dataset.staffRole === 'booking' &&
+    ['localhost:8081', '127.0.0.1:8081'].includes(location.host)) {
+    (() => {
+        if (!operations) return;
+        const panel = retailNode('section', 'staff-accounts');
+        panel.hidden = true;
+        const header = retailNode('div', 'staff-accounts-heading');
+        const title = retailNode('h2', '', 'Verified Test Bookings');
+        const status = retailNode('p', 'retail-message', '');
+        status.setAttribute('role', 'status');
+        const dateField = document.createElement('label');
+        dateField.textContent = 'Availability date ';
+        const date = document.createElement('input');
+        date.type = 'date';
+        date.setAttribute('aria-label', 'Cage availability date');
+        dateField.append(date);
+        const list = retailNode('div');
+        let section = '';
+        let busy = false;
+        let selectedNight = '';
+        let queuedRefresh = false;
+
+        async function request(action, input) {
+            const response = await fetch(location.pathname, {
+                method: 'POST', credentials: 'same-origin', cache: 'no-store',
+                body: new URLSearchParams({ action, csrf: admin.dataset.csrf, booking: JSON.stringify(input) })
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.message || 'Booking request failed.');
+            return result;
+        }
+
+        function renderBookings(rows) {
+            list.replaceChildren();
+            if (!rows.length) list.append(retailNode('p', 'retail-empty', 'No verified test bookings yet.'));
+            for (const row of rows) {
+                const item = retailNode('div', 'customer-management-row customer-order-row');
+                const details = retailNode('div');
+                const pets = (row.pets || []).map(p => (p.name || p.pet || 'Pet') + (p.cage ? ' (' + p.cage + ')' : '')).join(', ');
+                details.append(
+                    retailNode('strong', '', row.service + ' - ' + row.id),
+                    retailNode('small', '', row.customer + ' | ' + row.date + ' ' + row.time + (row.checkout ? ' to ' + row.checkout : '')),
+                    retailNode('small', '', pets),
+                    retailNode('small', '', 'Total: ' + pesos(row.total / 100) + ' | Test deposit: ' + pesos(row.amountPaid / 100) + ' | Balance: ' + pesos(row.remaining / 100))
+                );
+                item.append(details, retailNode('span', 'operation-badge', row.status));
+                const actions = retailNode('div', 'customer-order-actions');
+                if (row.canCheckIn) actions.append(retailButton('Test Check In', () => changeBooking(row.id, 'checkin'), 'primary'));
+                if (row.canCheckOut) actions.append(retailButton('Test Check Out', () => changeBooking(row.id, 'checkout'), 'filter'));
+                item.append(actions);
+                list.append(item);
+            }
+        }
+        function renderCages(cages, isToday) {
+            list.replaceChildren();
+            for (const cage of cages) {
+                const item = retailNode('div', 'customer-management-row');
+                const details = retailNode('div');
+                details.append(retailNode('strong', '', cage.id));
+                if (cage.references.length) details.append(retailNode('small', '', cage.references.join(', ')));
+                item.append(details, retailNode('span', 'operation-badge', cage.status));
+                if (isToday && cage.canMaintain)
+                    item.append(retailButton('Set Maintenance', () => changeCage(cage.id, 'Under Maintenance'), 'filter'));
+                if (isToday && cage.canReopen)
+                    item.append(retailButton('Reopen Cage', () => changeCage(cage.id, 'Available'), 'filter'));
+                list.append(item);
+            }
+        }
+        async function refresh() {
+            if (!section) return;
+            if (busy) { queuedRefresh = true; return; }
+            busy = true;
+            status.textContent = 'Loading test records...';
+            try {
+                const result = await request('booking_test_read', selectedNight ? {night: selectedNight} : {});
+                date.min = result.today;
+                date.max = result.maxNight;
+                date.value = result.night;
+                selectedNight = result.night;
+                if (!section) return;
+                if (section === 'Booking') {
+                    renderBookings(result.bookings);
+                    status.textContent = 'Verified local test bookings only. No real payments.';
+                } else {
+                    renderCages(result.cages, result.night === result.today);
+                    status.textContent = 'Reserved and occupied cages cannot be put under maintenance. Legacy stays have no assigned cage numbers.';
+                }
+            } catch (error) {
+                list.replaceChildren();
+                status.textContent = error.message;
+            } finally {
+                busy = false;
+                if (queuedRefresh) { queuedRefresh = false; refresh(); }
+            }
+        }
+        async function change(action, input) {
+            if (busy) return;
+            busy = true;
+            try {
+                await request(action, input);
+            } catch (error) {
+                status.textContent = error.message;
+                return;
+            } finally {
+                busy = false;
+            }
+            refresh();
+        }
+        function changeBooking(id, operation) {
+            if (window.confirm(operation === 'checkin' ?
+                'Check in all pets in this test reservation?' : 'Check out all pets and release their cages?'))
+                change('booking_test_stay_status', {id, operation});
+        }
+        function changeCage(id, target) {
+            if (window.confirm('Set ' + id + ' to ' + target + '? This affects future test bookings.'))
+                change('booking_test_cage_status', {id, status: target});
+        }
+        date.addEventListener('change', () => {
+            selectedNight = date.value;
+            refresh();
+        });
+        header.append(title, dateField, retailButton('Refresh', refresh, 'filter'));
+        panel.append(header, status, list);
+        operations.append(panel);
+        document.addEventListener('rems:section', event => {
+            section = ['Booking','Grooming & Pet Hotel'].includes(event.detail) ? event.detail : '';
+            panel.hidden = !section;
+            if (!section) return;
+            const cages = section === 'Grooming & Pet Hotel';
+            title.textContent = cages ? 'Test Cage Management' : 'Verified Test Bookings';
+            dateField.hidden = !cages;
+            list.replaceChildren();
+            refresh();
+        });
+    })();
+}
+});
+
+// REMS_STAFF_ROLE_REPORT_V1 - isolated Staff reports; Admin Reports renderer stays unchanged.
+(() => {
+    const panel = document.querySelector('#staff-role-report');
+    if (!panel) return;
+    const heading = panel.querySelector('h1');
+    const intro = panel.querySelector('.subtitle');
+    const status = panel.querySelector('[role="status"]');
+    const summary = panel.querySelector('#staff-report-summary');
+    const head = panel.querySelector('thead');
+    const body = panel.querySelector('tbody');
+    const search = panel.querySelector('input[type="search"]');
+    const refresh = panel.querySelector('#staff-report-refresh');
+    const prev = panel.querySelector('#staff-report-prev');
+    const next = panel.querySelector('#staff-report-next');
+    const count = panel.querySelector('#staff-report-count');
+    const historyType = document.createElement('select');
+    historyType.setAttribute('aria-label', 'Transaction type');
+    historyType.append(new Option('Product sales', 'sales'), new Option('Service payments (Test)', 'service'));
+    const historyTypeLabel = document.createElement('label');
+    historyTypeLabel.append(document.createTextNode('Transaction type'), historyType);
+    historyTypeLabel.hidden = true;
+    panel.querySelector('.operation-toolbar').append(historyTypeLabel);
+    const isHistory = () => admin.dataset.role === 'staff' &&
+        ['cashier','booking'].includes(admin.dataset.staffRole) && admin.dataset.page === 'Transaction History';
+    const isServiceHistory = () => isHistory() &&
+        (admin.dataset.staffRole === 'booking' || historyType.value === 'service');
+    let result = null;
+    let page = 1;
+    let requestVersion = 0;
+    const pageSize = 10;
+    const el = (tag, value) => {
+        const node = document.createElement(tag);
+        node.textContent = String(value ?? '');
+        return node;
+    };
+    // REMS_CASHIER_SALES_REPORT_V2: report only, not Cashier Transaction History.
+    const isCashierSalesReport = () => admin.dataset.role === 'staff' &&
+        admin.dataset.staffRole === 'cashier' && admin.dataset.page === 'Reports';
+    let salesFilters = null;
+    let salesPeriod, salesChannel, salesExport;
+    let salesFiltered = [];
+    const salesMoney = cents => new Intl.NumberFormat('en-PH', {
+        style: 'currency', currency: 'PHP'
+    }).format(cents / 100);
+    if (admin.dataset.role === 'staff' && admin.dataset.staffRole === 'cashier') {
+        salesFilters = document.createElement('div');
+        salesFilters.className = 'cashier-report-filters';
+        salesFilters.hidden = true;
+        function makeFilter(label, options) {
+            const wrap = el('label', label);
+            const select = document.createElement('select');
+            select.setAttribute('aria-label', label);
+            for (const [value, name] of options) select.add(new Option(name, value));
+            wrap.append(select);
+            salesFilters.append(wrap);
+            select.addEventListener('change', () => { page = 1; render(); });
+            return select;
+        }
+        salesPeriod = makeFilter('Date range', [['month', 'This month'], ['today', 'Today'],
+            ['week', 'Last 7 days'], ['all', 'All dates']]);
+        salesChannel = makeFilter('Sales type', [['all', 'All sales'], ['POS sale', 'Point of Sale'],
+            ['Pickup order', 'Pickup orders'], ['Other sale', 'Other recorded sales']]);
+        salesExport = el('button', 'Export CSV');
+        salesExport.type = 'button';
+        salesExport.className = 'filter';
+        salesExport.addEventListener('click', exportCashierSales);
+        salesFilters.append(salesExport);
+        panel.querySelector('.operation-toolbar').before(salesFilters);
+    }
+    function renderCashierSalesReport() {
+        const columns = ['Date', 'Reference', 'Sales type', 'Items / Products', 'Discount', 'Total sales'];
+        const today = result?.reportDate;
+        const query = search.value.trim().toLowerCase();
+        let startDate = '';
+        if (salesPeriod.value === 'today') startDate = today;
+        if (salesPeriod.value === 'month' && today) startDate = today.slice(0, 7) + '-01';
+        if (salesPeriod.value === 'week' && today) {
+            const day = new Date(today + 'T00:00:00Z');
+            day.setUTCDate(day.getUTCDate() - 6);
+            startDate = day.toISOString().slice(0, 10);
+        }
+        heading.textContent = 'Sales Report';
+        intro.textContent = 'Completed product sales and pickup orders processed by your account only.';
+        summary.hidden = false;
+        salesFiltered = (result?.cashierSales ?? []).filter(row =>
+            (salesPeriod.value === 'all' || (row.date && today && row.date >= startDate && row.date <= today)) &&
+            (salesChannel.value === 'all' || row.channel === salesChannel.value) &&
+            (!query || [row.reference, row.date, row.channel, row.items, salesMoney(row.totalCents)]
+                .some(value => String(value).toLowerCase().includes(query))));
+        salesFiltered.sort((a, b) => b.date.localeCompare(a.date) || b.reference.localeCompare(a.reference));
+        salesExport.disabled = !salesFiltered.length;
+        if (!result) {
+            count.textContent = '';
+            prev.disabled = next.disabled = true;
+            return;
+        }
+        const total = salesFiltered.reduce((sum, row) => sum + row.totalCents, 0);
+        const other = salesFiltered.filter(row => row.channel === 'Other sale').reduce((sum, row) => sum + row.totalCents, 0);
+        const pos = salesFiltered.filter(row => row.channel === 'POS sale').reduce((sum, row) => sum + row.totalCents, 0);
+        const pickup = salesFiltered.filter(row => row.channel === 'Pickup order').reduce((sum, row) => sum + row.totalCents, 0);
+        const metrics = [
+            ['Total sales', salesMoney(total)],
+            ['Completed transactions', String(salesFiltered.length)],
+            ['POS sales', salesMoney(pos)],
+            ['Pickup order sales', salesMoney(pickup)]
+        ];
+        if (salesFiltered.some(row => row.channel === 'Other sale')) metrics.push(['Other recorded sales', salesMoney(other)]);
+        for (const [label, value] of metrics) {
+            const card = document.createElement('article');
+            card.className = 'stat cashier-sales-stat';
+            const content = document.createElement('div');
+            content.append(el('small', label), el('strong', value));
+            card.append(content);
+            summary.append(card);
+        }
+        const header = document.createElement('tr');
+        for (const label of columns) {
+            const cell = el('th', label);
+            cell.scope = 'col';
+            header.append(cell);
+        }
+        head.append(header);
+        const pages = Math.max(1, Math.ceil(salesFiltered.length / pageSize));
+        page = Math.max(1, Math.min(page, pages));
+        const offset = (page - 1) * pageSize;
+        for (const row of salesFiltered.slice(offset, offset + pageSize)) {
+            const tr = document.createElement('tr');
+            for (const value of [row.date || 'Not recorded', row.reference, row.channel, row.items,
+                row.discountCents === null ? 'Not recorded' : salesMoney(row.discountCents), salesMoney(row.totalCents)]) {
+                tr.append(el('td', value));
+            }
+            body.append(tr);
+        }
+        if (!salesFiltered.length) {
+            const tr = document.createElement('tr');
+            const cell = el('td', 'No completed sales for the selected filters.');
+            cell.colSpan = columns.length;
+            tr.append(cell);
+            body.append(tr);
+        }
+        count.textContent = salesFiltered.length
+            ? 'Showing ' + (offset + 1) + '-' + Math.min(offset + pageSize, salesFiltered.length) + ' of ' + salesFiltered.length +
+                ' | Average sale: ' + salesMoney(Math.round(total / salesFiltered.length))
+            : '0 records';
+        prev.disabled = page <= 1;
+        next.disabled = page >= pages;
+    }
+    function exportCashierSales() {
+        if (!isCashierSalesReport() || !salesFiltered.length) return;
+        // Neutralize text that spreadsheet programs could interpret as formulas.
+        const escapeCsv = value => {
+            let text = String(value ?? '');
+            if (/^[\s]*[=+@-]/.test(text) || /^[\t\r\n]/.test(text)) text = "'" + text;
+            return '"' + text.replace(/"/g, '""') + '"';
+        };
+        const lines = [['Date', 'Reference', 'Sales type', 'Items / Products', 'Discount (PHP)', 'Total sales (PHP)'],
+            ...salesFiltered.map(row => [row.date, row.reference, row.channel, row.items,
+                row.discountCents === null ? '' : (row.discountCents / 100).toFixed(2), (row.totalCents / 100).toFixed(2)])];
+        const url = URL.createObjectURL(new Blob(['\uFEFF', lines.map(row => row.map(escapeCsv).join(',')).join('\r\n')], {
+            type: 'text/csv;charset=utf-8'
+        }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'REMS-Cashier-Sales-' + result.reportDate + '.csv';
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    function render() {
+        head.replaceChildren();
+        body.replaceChildren();
+        summary.replaceChildren();
+        const cashierReport = isCashierSalesReport();
+        if (salesFilters) salesFilters.hidden = !cashierReport;
+        if (cashierReport) {
+            renderCashierSalesReport();
+            return;
+        }
+        const history = isHistory();
+        const service = isServiceHistory();
+        historyTypeLabel.hidden = !history || admin.dataset.staffRole !== 'cashier';
+        summary.hidden = history && !service;
+        if (history) {
+            heading.textContent = service ? 'Service Transaction History (Test)' : 'Transaction History';
+            intro.textContent = service ? (result?.description ?? 'TEST ONLY - no real money collected.') : 'Completed sales processed by your account.';
+        } else if (!result) {
+            heading.textContent = 'Reports';
+            intro.textContent = '';
+        }
+        if (!result) {
+            count.textContent = '';
+            prev.disabled = next.disabled = true;
+            return;
+        }
+        if (!history) {
+            heading.textContent = result.title;
+            intro.textContent = result.description;
+        }
+        for (const [label, value] of (history && !service ? [] : result.summary)) {
+            const card = document.createElement('article');
+            card.className = 'panel';
+            card.append(el('p', label), el('strong', value));
+            summary.append(card);
+        }
+        const header = document.createElement('tr');
+        for (const label of result.columns) {
+            const cell = el('th', label);
+            cell.scope = 'col';
+            header.append(cell);
+        }
+        head.append(header);
+        const query = search.value.trim().toLowerCase();
+        const entries = result.rows.filter(row => !query || row.some(value => String(value).toLowerCase().includes(query)));
+        const pages = Math.max(1, Math.ceil(entries.length / pageSize));
+        page = Math.min(page, pages);
+        const start = (page - 1) * pageSize;
+        for (const row of entries.slice(start, start + pageSize)) {
+            const tr = document.createElement('tr');
+            for (const value of row) tr.append(el('td', value));
+            body.append(tr);
+        }
+        if (!entries.length) {
+            const tr = document.createElement('tr');
+            const td = el('td', 'No report records found.');
+            td.colSpan = result.columns.length;
+            tr.append(td);
+            body.append(tr);
+        }
+        count.textContent = entries.length ? 'Showing ' + (start + 1) + '-' + Math.min(start + pageSize, entries.length) + ' of ' + entries.length : '0 records';
+        prev.disabled = page <= 1;
+        next.disabled = page >= pages;
+    }
+    async function load() {
+        if (panel.hidden) {
+            requestVersion++;
+            return;
+        }
+        const version = ++requestVersion;
+        const action = isServiceHistory() ? 'staff_service_payment_history' : 'staff_report_read';
+        refresh.disabled = true;
+        result = null;
+        page = 1;
+        render();
+        status.textContent = 'Loading records...';
+        try {
+            const response = await shopRequest(action);
+            if (version !== requestVersion) return;
+            result = response;
+            status.textContent = '';
+        } catch (error) {
+            if (version !== requestVersion) return;
+            result = null;
+            status.textContent = error.message || 'Unable to load records.';
+        } finally {
+            if (version === requestVersion) {
+                refresh.disabled = false;
+                render();
+            }
+        }
+    }
+    refresh.addEventListener('click', load);
+    historyType.addEventListener('change', () => {
+        search.value = '';
+        load();
+    });
+    search.addEventListener('input', () => { page = 1; render(); });
+    prev.addEventListener('click', () => { if (page > 1) page--; render(); });
+    next.addEventListener('click', () => { page++; render(); });
+    document.addEventListener('rems:section', event => {
+        const ownHistory = admin.dataset.role === 'staff' &&
+            ['cashier','booking'].includes(admin.dataset.staffRole) && event.detail === 'Transaction History';
+        if ((event.detail === 'Reports' || ownHistory) && !panel.hidden) {
+            search.value = '';
+            historyType.value = 'sales';
+            load();
+        } else {
+            requestVersion++;
+        }
+    });
+})();

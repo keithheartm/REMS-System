@@ -1,6 +1,10 @@
-﻿/* Dashboard API client for shared shop records and revision polling. */
+/* Dashboard API client for shared shop records and revision polling. */
 
 const isStaff = admin.dataset.role === 'staff';
+
+const canManageInventory =
+    admin.dataset.role === 'admin' ||
+    (isStaff && admin.dataset.staffRole === 'inventory');
 let shopRevision = null;
 let saleReceiptIds = new Set();
 let transactionDetails = {};
@@ -48,6 +52,7 @@ async function initializeShop() {
         const current = await shopRequest('shop_read');
         acceptShop(current);
         if (!current.shop) {
+            if (admin.dataset.workspace !== 'shop') throw new Error('Isolated workspace storage is unavailable.');
             if (isStaff) throw new Error('Ask your admin to open the dashboard to initialize the shop records.');
             await saveSharedShop(products, records);
         }
@@ -59,7 +64,7 @@ async function initializeShop() {
 
 // Saves administrator changes using the last known revision so stale clients cannot overwrite newer records.
 async function saveSharedShop(nextProducts, nextRecords) {
-    if (isStaff) throw new Error('This action is reserved for administrators.');
+    if (!canManageInventory) throw new Error('You do not have permission to modify inventory.');
     if (shopRevision === null) throw new Error('Refresh the page before changing shop records.');
     acceptShop(await shopRequest('shop_save', {
         revision: shopRevision, shop: JSON.stringify({ products: nextProducts, records: nextRecords })
@@ -78,7 +83,8 @@ async function checkRequestStatus() {
     try {
         const summary = await shopRequest('shop_status');
         updateBookingCount(summary.pendingBookings);
-        if (shopRevision !== null && summary.revision > shopRevision && !document.querySelector('dialog[open]')) {
+        const maintenanceChanged = JSON.stringify(summary.pausedModules ?? []) !== admin.dataset.pausedModules;
+        if (shopRevision !== null && (summary.revision > shopRevision || maintenanceChanged) && !document.querySelector('dialog[open]')) {
             const update = await shopRequest('shop_read');
             if (document.querySelector('dialog[open]')) return;
             const previousModules = admin.dataset.pausedModules;
@@ -92,7 +98,7 @@ async function checkRequestStatus() {
             if (page === 'Inventory') renderProducts();
             else if (page === 'Customers') renderCustomers();
             else if (page === 'Point of Sale') { renderCategories(); refreshSale(); }
-            else if (['Pets', 'Booking', scheduleName, 'Reports', staffName].includes(page)) renderOperation();
+            else if (['Pets', 'Booking', scheduleName, 'Reports', staffName].includes(page) && !(isStaff && page === 'Reports')) renderOperation();
         }
     } catch {
         // The next poll retries a temporary connection failure.

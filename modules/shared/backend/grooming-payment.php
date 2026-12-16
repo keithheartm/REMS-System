@@ -58,7 +58,7 @@ function remsCreateGroomingReservation(
         if ($image === false || strlen($bytes) > 5242880 || $image['mime'] !== $parts[1] || $image[0] * $image[1] > 20000000) {
             authResponse(422, 'Invalid test image or image exceeds limits.');
         }
-        $proof = ['mime'=>$parts[1], 'sha256'=>hash('sha256', $bytes), 'bytes'=>strlen($bytes)];
+        $proof = ['mime'=>$parts[1], 'sha256'=>hash('sha256', $bytes), 'bytes'=>strlen($bytes), 'imageData'=>$encoded];
         foreach ($data['groomingReservations'] ?? [] as $previous) {
             if (($previous['transactionReference'] ?? null) === $transaction) authResponse(409, 'Test reference already used.');
         }
@@ -294,7 +294,15 @@ function remsGroomingScheduleCounts(
 ): array {
     $counts = bookingCounts($appointments);
 
-    foreach (remsActiveGroomingHolds($data) as $row) {
+    // REMS_CASHIER_TEST_PAYMENT_V1: confirmed test bookings retain their slots.
+    $holds = remsActiveGroomingHolds($data);
+    foreach ($data['groomingReservations'] ?? [] as $confirmed) {
+        if (($confirmed['developmentTest'] ?? false) === true &&
+            ($confirmed['status'] ?? '') === 'Test Confirmed') {
+            $holds[] = $confirmed;
+        }
+    }
+    foreach ($holds as $row) {
 
         $date = $row['date'];
         $time = $row['time'];
@@ -359,7 +367,7 @@ function remsResubmitGroomingProof(array &$data, string $username, array $input)
         $row['history'][]=['action'=>'Test proof resubmitted','actor'=>$key,'date'=>$now->format(DATE_ATOM),'previousRejection'=>$row['rejectionReason'] ?? null];
         $row['paymentMethod']=$method;
         $row['transactionReference']=$transaction;
-        $row['paymentProof']=['mime'=>$parts[1],'sha256'=>hash('sha256',$bytes),'bytes'=>strlen($bytes)];
+        $row['paymentProof']=['mime'=>$parts[1],'sha256'=>hash('sha256',$bytes),'bytes'=>strlen($bytes), 'imageData'=>$encoded];
         $row['status']='Pending Payment Verification';
         $row['paymentStatus']='Test Proof Submitted';
         $row['rejectionReason']=null;

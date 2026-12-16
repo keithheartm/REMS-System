@@ -301,20 +301,21 @@ function customerPortal(array $data, string $username, bool $includePetPhotos = 
 // Verify Customer login
 function verifyCustomer(string $username, string $password): ?array
 {
-    return withShopData(
+    return withMainShopData(
         false,
         static function (array $data) use ($username, $password): array {
 
             $account = $data['customerAccounts'][strtolower($username)] ?? null;
 
-            if (!$account || !password_verify($password, $account['hash'])) {
+            if (!$account || ($account['active'] ?? true) !== true || !password_verify($password, $account['hash'])) {
                 return [];
             }
 
             return [
                 'username' => $account['username'],
                 'name' => $account['name'],
-                'authVersion' => remsCustomerAuthVersion($account)
+                'authVersion' => remsCustomerAuthVersion($account),
+                'statusVersion' => $account['statusVersion'] ?? 'legacy'
             ];
         }
     ) ?: null;
@@ -1282,6 +1283,30 @@ function handleCustomerPortal(string $action): never
         authResponse(403, 'This action is unavailable for your account.');
     }
 
+    // REMS_STAFF_ACTION_PERMISSIONS_V1
+    if ($account['role'] === 'staff') {
+        $staffRole = $account['staffRole'] ?? 'unassigned';
+
+        $requiredStaffRole = match ($action) {
+            'customer_order_list',
+            'customer_order_status' => 'cashier',
+
+            'customer_booking_status' => 'booking',
+
+            default => null,
+        };
+
+        if (
+            $requiredStaffRole !== null &&
+            $staffRole !== $requiredStaffRole
+        ) {
+            authResponse(
+                403,
+                'You do not have permission to perform this action.'
+            );
+        }
+    }
+
     if (in_array($action, ['customer_email_otp', 'customer_sms_otp', 'customer_verify_pet_email', 'customer_verify_pet_sms'], true)) {
         authResponse(410, 'Pet contact verification has been replaced by account email verification.');
     }
@@ -1500,7 +1525,7 @@ function handleCustomerPortal(string $action): never
                 return [
                     'notice' => $message,
                     '_email' => $mail
-                ] + shopResult($data, false);
+                ] + shopResult($data, false, 'booking');
             }
 
             // Staff response

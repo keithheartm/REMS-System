@@ -12,6 +12,13 @@ const SHOP_LOCK = __DIR__ . '/../../../shop-lock.php';
 // Runs a callback against shared shop state using configured MySQL or the protected PHP storage file.
 function withShopData(bool $write, callable $operation): array
 {
+    $workspace = remsRequestWorkspace();
+    if ($workspace !== 'shop') return remsWithWorkspaceData($workspace, $write, $operation);
+    return withMainShopData($write, $operation);
+}
+
+function withMainShopData(bool $write, callable $operation): array
+{
     $database = remsDatabase();
     if ($database !== null) {
         return withDatabaseState($database, 'shop', $write, static fn(): array =>
@@ -60,15 +67,27 @@ function withShopFile(bool $write, callable $operation): array
 }
 
 // Builds the dashboard response and restricts reports, user management and receipt information by role.
-function shopResult(array $data, bool $admin): array
+function shopResult(array $data, bool $admin, string $staffRole = 'unassigned'): array
 {
     $shop = $data['shop'];
+
+    // REMS_ROLE_SNAPSHOT_ALLOWLIST_V1: filter the response only, never stored records.
     if (!$admin && $shop !== null) {
-        $shop['records']['Reports'] = [];
-        $shop['records']['User Management'] = [];
+        $sourceRecords = $shop['records'] ?? [];
+        $booking = $staffRole === 'booking';
+        $shop = [
+            'products' => in_array($staffRole, ['cashier', 'inventory'], true) ? ($shop['products'] ?? []) : [],
+            'records' => [
+                'Customers' => $booking ? ($sourceRecords['Customers'] ?? []) : [],
+                'Pets' => $booking ? ($sourceRecords['Pets'] ?? []) : [],
+                APPOINTMENTS => $booking ? ($sourceRecords[APPOINTMENTS] ?? []) : [],
+                'Reports' => [],
+                'User Management' => [],
+            ],
+        ];
     }
     return ['revision' => $data['revision'], 'shop' => $shop,
-        'pendingBookings' => $admin ? 0 : pendingBookingCount($data),
+        'pendingBookings' => !$admin && $staffRole === 'booking' ? pendingBookingCount($data) : 0,
         'transactionDetails' => $admin ? ($data['transactionDetails'] ?? []) : [],
        'saleReceiptIds' => $admin ? array_values(array_unique(array_merge(
     array_keys($data['saleReceipts'] ?? []),
@@ -95,9 +114,9 @@ function shopInput(string $key, int $maxBytes): array
 
 // Validates the dashboard’s replacement snapshot before it is accepted as shared shop state.
 // Validate shop records
-function shopSnapshot(array $data): array
+function shopSnapshot(array $data, ?array $submittedShop = null): array
 {
-    $shop = shopInput('shop', 6_000_000);
+    $shop = $submittedShop ?? shopInput('shop', 6_000_000);
 
     if (
         !isset($shop['products'], $shop['records']) ||
@@ -517,13 +536,196 @@ function auditLogResult(array $entries, array $filters, int $page): array
 }
 
 // Checks shop permissions and revisions before running dashboard reads and writes.
+// REMS_STAFF_ROLE_REPORT_V1 - scoped, read-only reports.
+function remsStaffRoleReport(array $account, array $data): array
+{
+    $role = $account['staffRole'] ?? '';
+    $modules = ['cashier' => 'pos', 'inventory' => 'inventory', 'booking' => 'booking'];
+    if (($account['role'] ?? '') !== 'staff' || !isset($modules[$role])) {
+        authResponse(403, 'This report is reserved for assigned staff.');
+    }
+    requireModuleOnline($data, $modules[$role]);
+    $shop = $data['shop'] ?? [];
+    $rows = [];
+    $summary = [];
+    if ($role === 'cashier') {
+        $title = 'Sales Report';
+        $description = 'Completed POS sales processed by your account.';
+        $columns = ['Reference', 'Date', 'Products', 'Total'];
+        $total = 0;
+        $cashierSales = [];
+        $username = (string) $account['username'];
+        foreach ($shop['records']['Reports'] ?? [] as $sale) {
+            if (!is_array($sale) || !is_string($sale[0] ?? null) || !is_numeric($sale[4] ?? null)) continue;
+            $id = $sale[0];
+            $owner = $data['cashSales'][$id]['staff'] ?? $data['transactionDetails'][$id]['processedBy'] ?? '';
+            if (!is_string($owner) || $owner === '' || strcasecmp($owner, $username) !== 0) continue;
+            $amount = (float) $sale[4];
+            $total += $amount;
+            $rows[] = [$id, (string) ($sale[2] ?? ''), (string) ($sale[3] ?? ''), "\u{20B1}" . number_format($amount, 2)];
+            // The recorded sale total is after any applied discount. Never estimate missing receipt fields.
+            if (!is_finite($amount) || $amount < 0 || $amount > PHP_INT_MAX / 100) continue;
+            $cents = (int) round($amount * 100);
+            $receipt = $data['cashSales'][$id]['receipt'] ?? null;
+            $channel = str_starts_with($id, 'ORD-') ? 'Pickup order' :
+                (is_array($receipt) || preg_match('/^#?TRX-/', $id) ? 'POS sale' : 'Other sale');
+            $discount = null;
+            if (is_array($receipt) && ($receipt['total'] ?? null) === $cents &&
+                is_int($receipt['discount'] ?? null) && $receipt['discount'] >= 0) {
+                $discount = $receipt['discount'];
+            }
+            $date = (string) ($sale[2] ?? '');
+            $cashierSales[] = [
+                'reference' => $id,
+                'date' => preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date) ? $date : '',
+                'channel' => $channel,
+                'items' => (string) ($sale[3] ?? ''),
+                'totalCents' => $cents,
+                'discountCents' => $discount,
+            ];
+        }
+        $summary = [['Completed sales', count($rows)], ['Total sales', "\u{20B1}" . number_format($total, 2)]];
+    } elseif ($role === 'inventory') {
+        $title = 'Inventory Report';
+        $description = 'Current product batches and stock availability.';
+        $columns = ['Product', 'Category', 'Selling unit', 'Stock', 'Status'];
+        $low = 0;
+        $out = 0;
+        foreach ($shop['products'] ?? [] as $product) {
+            if (!is_array($product) || !is_numeric($product[3] ?? null)) continue;
+            $stock = (int) $product[3];
+            $threshold = (int) ($product[8]['minimumStock'] ?? 5);
+            if ($stock <= 0) { $status = 'Out of stock'; $out++; }
+            elseif ($stock <= $threshold) { $status = 'Low stock'; $low++; }
+            else { $status = 'In stock'; }
+            $rows[] = [(string) ($product[0] ?? ''), (string) ($product[1] ?? ''), (string) ($product[8]['unit'] ?? ''), $stock, $status];
+        }
+        $summary = [['Product batches', count($rows)], ['Low stock', $low], ['Out of stock', $out]];
+    } else {
+        $title = 'Booking Report';
+        $description = 'Grooming and pet hotel appointment records. Test payments are excluded.';
+        $columns = ['Service', 'Date', 'Time', 'Status'];
+        $grooming = 0;
+        $hotel = 0;
+        foreach ($shop['records'][APPOINTMENTS] ?? [] as $appointment) {
+            if (!is_array($appointment) || !is_string($appointment[1] ?? null)) continue;
+            $service = $appointment[1];
+            if (stripos($service, 'grooming') === 0) $grooming++;
+            elseif (stripos($service, 'pet hotel') === 0) $hotel++;
+            $rows[] = [$service, (string) ($appointment[2] ?? ''), (string) ($appointment[3] ?? ''), (string) ($appointment[4] ?? '')];
+        }
+        $summary = [['Appointment records', count($rows)], ['Grooming', $grooming], ['Pet hotel', $hotel]];
+    }
+    $report = compact('title', 'description', 'columns', 'rows', 'summary');
+    if ($role === 'cashier') {
+        $report['cashierSales'] = $cashierSales;
+        $report['reportDate'] = manilaNow()->format('Y-m-d');
+    }
+    return $report;
+}
+
+// REMS_TEST_SERVICE_PAYMENT_HISTORY_V1 - read-only local simulation records.
+function remsStaffServicePaymentHistory(array $account, array $data): array
+{
+    $role = $account['staffRole'] ?? '';
+    if (($account['role'] ?? '') !== 'staff' || !in_array($role, ['cashier','booking'], true)) {
+        authResponse(403, 'Service payment history is reserved for Cashier and Booking Staff.');
+    }
+    requireModuleOnline($data, 'booking');
+    $entries = [];
+    $paidCents = 0;
+    $balanceCents = 0;
+    $verifiedCount = 0;
+    $skipped = 0;
+    $username = (string) $account['username'];
+    $money = static fn(int $cents): string => "\u{20B1}" . number_format($cents / 100, 2);
+    foreach (['groomingReservations' => 'Grooming', 'hotelTestReservations' => 'Pet Hotel'] as $collection => $service) {
+        foreach ($data[$collection] ?? [] as $row) {
+            if (!is_array($row) || ($row['developmentTest'] ?? false) !== true) continue;
+            $paymentStatus = $row['paymentStatus'] ?? '';
+            if (!in_array($paymentStatus, ['Test Verified','Test Rejected'], true)) continue;
+            $verifier = $row['verifiedBy'] ?? '';
+            if (!is_string($verifier) || $verifier === '') continue;
+            if ($role === 'cashier' && strcasecmp($verifier, $username) !== 0) continue;
+            $total = $row['total'] ?? null;
+            $paid = $row['amountPaid'] ?? null;
+            $balance = $row['remaining'] ?? null;
+            $id = $row['id'] ?? null;
+            $verifiedAt = $row['verifiedAt'] ?? null;
+            if (!is_int($total) || !is_int($paid) ||
+                $total <= 0 || $paid < 0 || $paid > $total ||
+                ($paymentStatus === 'Test Verified' && ($paid <= 0 || !is_int($balance) || $balance !== $total - $paid)) ||
+                ($paymentStatus === 'Test Rejected' && $paid !== 0) ||
+                !is_string($id) || !is_string($verifiedAt) || strtotime($verifiedAt) === false) {
+                $skipped++;
+                continue;
+            }
+            $method = ['cash' => 'Cash', 'gcash' => 'GCash', 'qrph' => 'QR Ph'][$row['paymentMethod'] ?? ''] ?? 'Unknown';
+            $reference = $row['transactionReference'] ?? '';
+            if (is_string($reference) && preg_match('/\ATEST-[A-Z0-9-]{4,64}\z/', $reference)) $method .= ' / ' . $reference;
+            if ($paymentStatus === 'Test Verified') {
+                $verifiedCount++;
+                $paidCents += $paid;
+                $balanceCents += $balance;
+            }
+            $entries[] = [
+                'at' => strtotime($verifiedAt),
+                'cells' => [
+                    $id . ' / ' . $service,
+                    (new DateTimeImmutable($verifiedAt))->setTimezone(new DateTimeZone('Asia/Manila'))->format('M j, Y, g:i A'),
+                    $method, $money($total), $money($paid), $paymentStatus === 'Test Verified' ? $money($balance) : 'Not confirmed',
+                    $paymentStatus, $verifier
+                ]
+            ];
+        }
+    }
+    usort($entries, static fn(array $a, array $b): int => $b['at'] <=> $a['at']);
+    $description = $role === 'cashier'
+        ? 'TEST ONLY - service payments reviewed by your account. No real money collected.'
+        : 'TEST ONLY - grooming and pet hotel payments in your workspace. View-only; no real money collected.';
+    if ($skipped) $description .= ' Invalid test entries excluded: ' . $skipped . '.';
+    return [
+        'title' => 'Service Transaction History (Test)',
+        'description' => $description,
+        'columns' => ['Booking / Service','Reviewed at','Method / Reference','Total','Test paid','Remaining','Payment status','Reviewed by'],
+        'rows' => array_column($entries, 'cells'),
+        'summary' => [['Verified test payments', $verifiedCount], ['Test amount paid', $money($paidCents)],
+            ['Recorded test balance', $money($balanceCents)]]
+    ];
+}
+
 function handleShopRequest(string $action): never
 {
     $account = currentAccount();
     if (!$account || $account['role'] === 'customer') authResponse(403, 'Shop management is reserved for staff and administrators.');
     $admin = $account['role'] === 'admin';
+    $inventoryStaff = $account['role'] === 'staff'
+        && ($account['staffRole'] ?? '') === 'inventory';
+    if ($action === 'staff_service_payment_history') {
+        if ($account['role'] !== 'staff' || !in_array($account['staffRole'] ?? '', ['cashier','booking'], true)) {
+            authResponse(403, 'Service payment history is reserved for Cashier and Booking Staff.');
+        }
+        if (!in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1','::1'], true) ||
+            !in_array($_SERVER['HTTP_HOST'] ?? '', ['127.0.0.1:8081','localhost:8081'], true)) {
+            authResponse(403, 'Local test payment history only.');
+        }
+        header('Cache-Control: no-store');
+        $report = withShopData(false, static function (array $data) use ($account): array {
+            return remsStaffServicePaymentHistory($account, $data);
+        });
+        authResponse(200, '', $report);
+    }
+    if ($action === 'staff_report_read') {
+        if ($account['role'] !== 'staff' || !in_array($account['staffRole'] ?? '', ['cashier','inventory','booking'], true)) {
+            authResponse(403, 'This report is reserved for assigned staff.');
+        }
+        $report = withShopData(false, static function (array $data) use ($account): array {
+            return remsStaffRoleReport($account, $data);
+        });
+        authResponse(200, '', $report);
+    }
     if ($action === 'audit_read') {
-        if (!$admin) authResponse(403, 'Only administrators can view audit logs.');
+        if ($account['role'] !== 'super_admin') authResponse(403, 'Only the Super Admin can view audit logs.');
         $page = filter_var($_POST['page'] ?? '1', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         if ($page === false) authResponse(422, 'Choose a valid audit log page.');
         $filters = [];
@@ -532,38 +734,113 @@ function handleShopRequest(string $action): never
             if (!is_string($value) || strlen($value) > 240) authResponse(422, 'Invalid audit log filter.');
             $filters[$key] = trim($value);
         }
-        $result = withShopData(false, static fn(array $data): array => auditLogResult($data['auditLog'] ?? [], $filters, $page));
+        $result = auditLogResult(remsAllWorkspaceAuditEntries(), $filters, $page);
+        authResponse(200, '', $result);
+    }
+    // REMS_ADMIN_PICKUP_OVERVIEW_V1
+    if ($action === 'admin_pickup_read') {
+        if (!$admin) authResponse(403, 'Only administrators can view this reservation overview.');
+        $result = withShopData(false, static function (array $data): array {
+            requireModuleOnline($data, 'pickup');
+            $orders = [];
+            foreach ($data['customerOrders'] ?? [] as $order) {
+                if (!is_array($order)) continue;
+                $public = array_intersect_key($order, array_flip(['id','customer','total','status']));
+                $public['items'] = [];
+                foreach ($order['items'] ?? [] as $item) {
+                    if (is_array($item)) $public['items'][] = array_intersect_key($item, array_flip(['name','quantity']));
+                }
+                $orders[] = $public;
+            }
+            return ['orders' => array_reverse($orders)];
+        });
         authResponse(200, '', $result);
     }
     if ($action === 'sale_receipt_download') {
         if (!$admin) authResponse(403, 'Only administrators can manage sales receipts.');
         downloadStoredSaleReceipt();
     }
-    if (($action === 'staff_record_save' && $account['role'] !== 'staff') || ($action === 'shop_save' && !$admin)) {
+    if ($action === 'staff_record_save') {
+        authResponse(403, 'Customer and pet profiles are read-only for staff. Customers manage their own profiles.');
+    }
+    if (($action === 'shop_save' && !$admin && !$inventoryStaff)) {
         authResponse(403, 'This action is reserved for the other account role.');
     }
     refreshBookingDeadlines();
-    $result = withShopData(!in_array($action, ['shop_read', 'shop_status'], true), static function (array &$data) use ($action, $admin, $account): array {
+    $result = withShopData(!in_array($action, ['shop_read', 'shop_status'], true), static function (array &$data) use ($action, $admin, $account, $inventoryStaff): array {
         // Return revision and booking count without sending a full snapshot.
         if ($action === 'shop_status') {
             return [
                 'revision' => $data['revision'],
-                'pendingBookings' => $admin ? 0 : pendingBookingCount($data),
+                'pendingBookings' => !$admin && ($account['staffRole'] ?? '') === 'booking' ? pendingBookingCount($data) : 0,
+                'pausedModules' => pausedModules(maintenanceSettings($data)),
             ];
         }
         if ($action === 'sale_complete') {
-            if (!$admin && $account['role'] !== 'staff') authResponse(403, 'Only staff and administrators can complete sales.');
+            if ($account['role'] !== 'staff' || ($account['staffRole'] ?? '') !== 'cashier') {
+                authResponse(403, 'Only Cashier staff can complete sales.');
+            }
             $receipt = completeCashSale($data, $account, shopInput('sale', 1_500_000));
-            return shopResult($data, $admin) + ['cashSale' => $receipt];
+            return shopResult($data, $admin, (string) ($account['staffRole'] ?? 'unassigned')) + ['cashSale' => $receipt];
         }
         if ($action === 'staff_record_save') {
+            if (($account['staffRole'] ?? '') !== 'booking') {
+                authResponse(403, 'Only Booking Staff can manage customer and pet records.');
+            }
             saveStaffRecord($data, $account, shopInput('payload', 1_500_000), $_POST['type'] ?? '');
         } elseif ($action === 'shop_save') {
             // Only proposed snapshots based on the current revision may replace the shared records.
             if ((string) $data['revision'] !== ($_POST['revision'] ?? null)) {
                 authResponse(409, 'Shop records changed. Refresh and try again.');
             }
-            $next = shopSnapshot($data);
+            if ($inventoryStaff) {
+                requireModuleOnline($data, 'system');
+
+                if ($data['shop'] === null) {
+                    authResponse(409, 'Ask your admin to initialize the shop first.');
+                }
+
+                $submitted = shopInput('shop', 6_000_000);
+                $products = $submitted['products'] ?? null;
+
+                if (!is_array($products) || !array_is_list($products)) {
+                    authResponse(422, 'Invalid inventory records.');
+                }
+
+                $ids = [];
+
+                foreach ($products as $product) {
+                    if (!is_array($product) ||
+                        !is_string($product[0] ?? null) ||
+                        trim($product[0]) === '' ||
+                        !is_string($product[1] ?? null) ||
+                        !is_numeric($product[2] ?? null) ||
+                        $product[2] < 0 ||
+                        !is_int($product[3] ?? null) ||
+                        $product[3] < 0 ||
+                        !is_string($product[6] ?? null) ||
+                        $product[6] === '' ||
+                        isset($ids[$product[6]])) {
+                        authResponse(422, 'Check the product details, price and stock.');
+                    }
+
+                    $ids[$product[6]] = true;
+                }
+
+                foreach ($data['shop']['products'] as $existing) {
+                    if (!isset($ids[$existing[6]])) {
+                        authResponse(403, 'Only administrators can delete products.');
+                    }
+                }
+
+                // Preserve all non-inventory records from the server.
+                $restrictedShop = $data['shop'];
+                $restrictedShop['products'] = $products;
+
+                $next = shopSnapshot($data, $restrictedShop);
+            } else {
+                $next = shopSnapshot($data);
+            }
             if ($data['shop'] !== null) {
                 $previous = $data['shop'];
                 if ($next['records']['Customers'] !== $previous['records']['Customers'] ||
@@ -573,12 +850,15 @@ function handleShopRequest(string $action): never
                 }
             }
             checkShopMaintenance($data, $next);
+            if ($admin && $next['records'][APPOINTMENTS] !== ($data['shop']['records'][APPOINTMENTS] ?? [])) {
+                authResponse(403, 'Administrators have read-only access to appointment records.');
+            }
             checkAppointmentChanges($data['shop']['records'][APPOINTMENTS] ?? [], $next['records'][APPOINTMENTS], $data);
             auditShopSave($data, $account, $next);
             $data['shop'] = $next;
             $data['revision']++;
         }
-        return shopResult($data, $admin);
+        return shopResult($data, $admin, (string) ($account['staffRole'] ?? 'unassigned'));
     });
     authResponse(200, '', $result);
 }

@@ -33,7 +33,7 @@ function verifySuperAdmin(string $username, string $password): ?string
 // Reads the current maintenance settings from shared shop state.
 function maintenanceStatus(): array
 {
-    return withShopData(false, 'maintenanceSettings');
+    return withMainShopData(false, 'maintenanceSettings');
 }
 
 // Normalizes current and older maintenance records into a status entry for each supported module.
@@ -97,7 +97,7 @@ function handleMaintenanceChange(): never
     $reason = trim($reason);
     if ($reason === '') authResponse(422, 'Enter a reason for the maintenance change.');
 
-    $status = withShopData(true, static function (array &$data) use ($mode, $module, $reason): array {
+    $status = withMainShopData(true, static function (array &$data) use ($mode, $module, $reason): array {
         $enabled = $mode === '1';
         if ($enabled !== maintenanceSettings($data)[$module]['enabled']) {
             $change = ['enabled' => $enabled, 'changedAt' => gmdate('c'), 'changedBy' => $_SESSION['super_admin']];

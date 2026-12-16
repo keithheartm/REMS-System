@@ -73,6 +73,10 @@ $products = [
     ['Cat litter 5kg', 'Hygiene', 325, 18, '🛍️'],
 ];
 
+if (($account['workspace'] ?? 'shop') !== 'shop') {
+    $products = [];
+}
+
 $adminPages = [
     'Transaction History',
     'Audit Logs',
@@ -90,19 +94,42 @@ $staffPages = [
 $staffHiddenTabs = [...$adminPages, 'Inventory'];
 
 $navigation = [
-    '▦ Dashboard',
-    '◎ Inventory',
-    '🛒 Point of Sale',
-    '♙ Customers',
-    '♧ Pets',
-    '⌂ Grooming & Pet Hotel',
-    '▣ Booking',
-    '▤ Reservation',
-    '≡ Transaction History',
-    '◷ Audit Logs',
-    '▥ Reports',
-    '♙ User Management'
+    'dashboard Dashboard',
+    'inventory Inventory',
+    'cart Point of Sale',
+    'customers Customers',
+    'pets Pets',
+    'grooming Grooming & Pet Hotel',
+    'booking Booking',
+    'reservation Reservation',
+    'transactions Transaction History',
+    'audit Audit Logs',
+    'reports Reports',
+    'users User Management'
 ];
+
+function remsNavigationIcon(string $icon): string
+{
+    $icons = [
+        'history' => '<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/>',
+        'dashboard' => '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+        'inventory' => '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="M3 8v8l9 5 9-5V8M12 13v8M7.5 5.5l9 5"/>',
+        'cart' => '<circle cx="9" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2 3h3l3 13h11l3-9H6"/>',
+        'customers' => '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-4"/><circle cx="9" cy="7" r="4"/><path d="M16 3a4 4 0 0 1 0 8"/>',
+        'pets' => '<circle cx="5" cy="9" r="2"/><circle cx="10" cy="5" r="2"/><circle cx="16" cy="6" r="2"/><circle cx="20" cy="11" r="2"/><path d="M8 14c2-4 6-4 8 0 1 2 4 3 3 6-1 3-5 1-7 1s-6 2-7-1c-1-3 2-4 3-6Z"/>',
+        'grooming' => '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="m8 8 12 12M8 16 20 4"/>',
+        'booking' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18m-13 5 3 3 5-5"/>',
+        'reservation' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M12 13v4l3 1"/>',
+        'transactions' => '<path d="M5 3l3 2 4-2 4 2 3-2v18l-3-2-4 2-4-2-3 2V3ZM9 9h6M9 13h6M9 17h3"/>',
+        'audit' => '<path d="m12 3 8 4v6c0 5-8 8-8 8s-8-3-8-8V7l8-4Z"/><path d="m9 12 2 2 4-4"/>',
+        'reports' => '<path d="M3 3v18h18M7 16v-4M12 16V7M17 16v-7"/>',
+        'users' => '<circle cx="9" cy="7" r="3"/><path d="M2 21v-3a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v3M19 8v6M16 11h6"/>'
+    ];
+
+    return '<svg class="rems-nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        . ($icons[$icon] ?? $icons['dashboard'])
+        . '</svg>';
+}
 
 // Official REMS Logo
 function logo(): string
@@ -649,6 +676,8 @@ function salesPicker(string $id): void {
 <div id="admin"
     data-csrf="<?= $authToken ?>"
     data-role="<?= $account['role'] ?>"
+    data-workspace="<?= htmlspecialchars($account['workspace'] ?? 'shop', ENT_QUOTES, 'UTF-8') ?>"
+    data-staff-role="<?= htmlspecialchars($account['staffRole'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
     data-username="<?= htmlspecialchars($account['username'], ENT_QUOTES, 'UTF-8') ?>"
     data-paused-modules="<?= $pausedModules ?>">
 
@@ -668,21 +697,48 @@ function salesPicker(string $id): void {
 
                 [$symbol, $name] = explode(' ', $item, 2);
 
-                if ($isAdmin && (
-                    in_array($name, $staffPages, true) ||
-                    $name === 'Pets'
-                )) continue;
+                                if ($isAdmin) {
+                    if (in_array($name, [
+                        'Point of Sale',
+                        'Customers',
+                        'Pets',
+                        'Audit Logs'
+                    ], true)) continue;
+                } else {
+                    $allowedPages = match ($account['staffRole'] ?? 'unassigned') {
+                        'cashier' => [
+                            'Dashboard',
+                            'Point of Sale',
+                            'Reservation',
+                            'Transaction History',
+                            'Reports'
+                        ],
+                        'inventory' => [
+                            'Dashboard',
+                            'Inventory',
+                            'Reports'
+                        ],
+                        'booking' => [
+                            'Dashboard',
+                            'Customers',
+                            'Pets',
+                            'Grooming & Pet Hotel',
+                            'Booking',
+                            'Transaction History',
+                            'Reports'
+                        ],
+                        default => ['Dashboard']
+                    };
 
-                if (!$isAdmin &&
-                    in_array($name, $staffHiddenTabs, true)
-                ) continue;
+                    if (!in_array($name, $allowedPages, true)) continue;
+                }
 
             ?>
 
             <button data-section="<?= htmlspecialchars($name) ?>">
 
                 <span aria-hidden="true">
-                    <?= $symbol ?>
+                    <?= remsNavigationIcon($symbol) ?>
                 </span>
 
                 <?= htmlspecialchars($name) ?>
@@ -869,7 +925,7 @@ function salesPicker(string $id): void {
                 <div class="stat">
 
                     <span class="bubble color-<?= $i ?>">
-                        <?= $symbol ?>
+                        <?= remsNavigationIcon($symbol) ?>
                     </span>
 
                     <div>
@@ -1142,14 +1198,14 @@ function salesPicker(string $id): void {
                     <button type="button"
                         class="primary"
                         id="add-item"
-                        <?= $isAdmin ? '' : 'hidden' ?>>
+                        <?= ($isAdmin || ($account['staffRole'] ?? '') === 'inventory') ? '' : 'hidden' ?>>
                         ＋ Add Stock
                     </button>
 
                     <button type="button"
                         class="primary"
                         id="add-product"
-                        <?= $isAdmin ? '' : 'hidden' ?>>
+                        <?= ($isAdmin || ($account['staffRole'] ?? '') === 'inventory') ? '' : 'hidden' ?>>
                         ＋ Add Product
                     </button>
 
@@ -1202,11 +1258,12 @@ function salesPicker(string $id): void {
 
                 </select>
 
-                <button class="filter"
-                    id="filter"
-                    aria-pressed="false">
-                    ⚲ Filter
-                </button>
+                <select id="filter" class="filter" aria-label="Stock status">
+    <option value="all">All Stock</option>
+    <option value="in">In Stock</option>
+    <option value="low">Low Stock</option>
+    <option value="out">Out of Stock</option>
+</select>
 
             </div>
 
@@ -1221,7 +1278,7 @@ function salesPicker(string $id): void {
                 <div class="stat">
 
                     <span class="bubble color-<?= $color ?>">
-                        <?= $symbol ?>
+                        <?= remsNavigationIcon($symbol) ?>
                     </span>
 
                     <div>
@@ -1274,8 +1331,6 @@ function salesPicker(string $id): void {
             require __DIR__ . '/modules/admin/views/admin-history.php';
         ?>
 
-        <?php if (!$isAdmin): ?>
-
         <!-- Reservation -->
 
         <section id="reservation-page"
@@ -1289,7 +1344,7 @@ function salesPicker(string $id): void {
                     <h1 id="reservation-title">Reservation</h1>
 
                     <p class="subtitle">
-                        Manage product reservations for in-store pickup.
+                        <?= $isAdmin ? 'View product reservations for in-store pickup.' : 'Manage product reservations for in-store pickup.' ?>
                     </p>
 
                 </div>
@@ -1314,8 +1369,6 @@ function salesPicker(string $id): void {
             </div>
 
         </section>
-
-        <?php endif; ?>
 
         <!-- Reports and Operations -->
 
@@ -1355,36 +1408,7 @@ function salesPicker(string $id): void {
 
             <?php require __DIR__ . '/modules/shared/views/staff-accounts.php'; ?>
 
-            <section id="customer-management"
-                class="staff-accounts"
-                hidden>
 
-                <div class="staff-accounts-heading">
-
-                    <div>
-
-                        <h2>Customer Accounts</h2>
-
-                        <p>Customer portal registrations.</p>
-
-                    </div>
-
-                    <button id="refresh-customer-management"
-                        class="filter"
-                        type="button">
-                        Refresh
-                    </button>
-
-                </div>
-
-                <p id="customer-management-status"
-                    class="retail-message"
-                    role="status">
-                </p>
-
-                <div id="customer-account-list"></div>
-
-            </section>
 
             <?php endif; ?>
 
@@ -1544,6 +1568,39 @@ function salesPicker(string $id): void {
             </footer>
 
         </section>
+
+        <?php if (!$isAdmin): ?>
+        <section id="staff-role-report" hidden aria-labelledby="staff-role-report-title">
+            <div class="operation-heading">
+                <div>
+                    <h1 id="staff-role-report-title">Reports</h1>
+                    <p class="subtitle"></p>
+                </div>
+                <button type="button" class="filter" id="staff-report-refresh">Refresh</button>
+            </div>
+            <div id="staff-report-summary" class="operation-stats"></div>
+            <div class="operation-toolbar">
+                <label class="retail-search">
+                    <span aria-hidden="true">&#8981;</span>
+                    <input type="search" placeholder="Search report" aria-label="Search report">
+                </label>
+            </div>
+            <p class="retail-message" role="status"></p>
+            <div class="customer-table">
+                <table>
+                    <thead></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <footer class="retail-footer">
+                <span id="staff-report-count"></span>
+                <div class="retail-pages">
+                    <button type="button" class="filter" id="staff-report-prev" disabled>Previous</button>
+                    <button type="button" class="filter" id="staff-report-next" disabled>Next</button>
+                </div>
+            </footer>
+        </section>
+        <?php endif; ?>
 
         <!-- Settings -->
 

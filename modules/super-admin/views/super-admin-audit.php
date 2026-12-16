@@ -16,7 +16,7 @@ $page = filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT, ['options' => ['min
 $roleLabels = ['admin' => 'Administrator', 'staff' => 'Staff', 'customer' => 'Customer', 'super_admin' => 'Super Admin', 'system' => 'System'];
 $ranges = ['today' => 'Today', 'week' => 'Last 7 days', 'month' => 'This month'];
 try {
-    $logs = withShopData(false, static fn(array $data): array => auditLogResult($data['auditLog'] ?? [], $filters, $page));
+    $logs = auditLogResult(remsAllWorkspaceAuditEntries(), $filters, $page);
 } catch (RuntimeException | JsonException $error) {
     error_log('REMS Super Admin audit logs: ' . $error->getMessage());
     $logs = null;

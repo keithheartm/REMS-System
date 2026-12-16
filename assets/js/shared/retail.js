@@ -1,4 +1,4 @@
-﻿/* Staff POS, local cart drafts, receipts and customer record screens. */
+/* Staff POS, local cart drafts, receipts and customer record screens. */
 
 const retail = selector => document.querySelector(selector);
 // Creates a DOM element for retail and admin views with optional text and CSS class.
@@ -1892,3 +1892,45 @@ document.addEventListener('rems:section', event => {
         refreshSale();
     } else if (event.detail === 'Customers') renderCustomers();
 });
+
+// REMS_BOOKING_PROFILE_READ_ONLY_V1
+// Only Booking Staff profile pages get these restrictions. Customer portal stays unchanged.
+(() => {
+    if (admin.dataset.role !== 'staff' || admin.dataset.staffRole !== 'booking') return;
+
+    const actionLabel = /^(?:add|import|edit|delete|remove)(?:\s+(?:customer|customers|pet|pets)\b.*)?$/i;
+    function isProfileWriteControl(control) {
+        return [control.textContent, control.getAttribute('aria-label'), control.title, control.value]
+            .some(label => actionLabel.test(String(label ?? '').trim().replace(/^[^a-z]+/i, '').trim()));
+    }
+    function restrict(root) {
+        if (!root) return;
+        root.querySelectorAll('button, a, [role="button"], label[for], input[type="button"]').forEach(control => {
+            if (!isProfileWriteControl(control)) return;
+            control.hidden = true;
+            if ('disabled' in control) control.disabled = true;
+            control.setAttribute('aria-disabled', 'true');
+        });
+    }
+    function apply() {
+        restrict(document.querySelector('#customers-page'));
+        if (admin.dataset.page === 'Pets') {
+            restrict(document.querySelector('#operations-cards'));
+            restrict(document.querySelector('#operations-table'));
+            const add = document.querySelector('#operation-action');
+            if (add) add.hidden = true;
+        }
+    }
+    function initialize() {
+        apply();
+        const roots = ['#customers-page', '#operations-cards', '#operations-table'];
+        for (const selector of roots) {
+            const root = document.querySelector(selector);
+            if (root) new MutationObserver(apply).observe(root, {childList: true, subtree: true});
+        }
+    }
+    document.addEventListener('rems:section', apply);
+    document.addEventListener('rems:shop-updated', apply);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialize, {once: true});
+    else initialize();
+})();

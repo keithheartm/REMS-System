@@ -7,6 +7,8 @@ require_once __DIR__ . '/../../../modules/customer/customer-lib.php';
 require_once __DIR__ . '/booking-workflow.php';
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/../../../modules/super-admin/super-admin.php';
+require_once __DIR__ . '/account-management.php';
+require_once __DIR__ . '/workspace.php';
 
 const ADMIN_FILE = __DIR__ . '/../../../admin.credentials.php';
 const ADMIN_FILE_HEADER = "<?php http_response_code(404); exit; __halt_compiler();\n";
@@ -184,15 +186,14 @@ function adminAccountRecords(): array
         return [];
     }
 
-    return array_merge(
-        [
-            [
-                'username' => $admin['username'],
-                'hash' => $admin['hash']
-            ]
-        ],
-        $admin['additional'] ?? []
-    );
+    $primary = $admin;
+    unset($primary['additional']);
+    $primary['workspace'] = 'shop';
+    $additional = array_map(static function (array $row): array {
+        $row['workspace'] = remsAdditionalAdminWorkspace($row['username']);
+        return $row;
+    }, $admin['additional'] ?? []);
+    return array_merge([$primary], $additional);
 }
 
 // Verify Admin login
@@ -201,6 +202,7 @@ function verifyAdmin(string $username, string $password): ?string
     foreach (adminAccountRecords() as $admin) {
         if (
             strcasecmp($admin['username'], $username) === 0 &&
+            ($admin['active'] ?? true) === true &&
             password_verify($password, $admin['hash'])
         ) {
             return $admin['username'];
@@ -253,8 +255,8 @@ function remsUsernameInUse(string $username): bool
         }
     }
 
-    // Check Customer
-    $result = withShopData(
+    // Check Customer globally in the original public shop.
+    $result = withMainShopData(
         false,
         static function (array $data) use ($username): array {
 
@@ -340,6 +342,7 @@ function handleAdditionalAdminRequest(): never
     $username = trim($username);
 
     validateNewCredentials($username, $password);
+    $profile = remsAdminProfileInput();
 
     // Check duplicate username
     if (remsUsernameInUse($username)) {
@@ -352,7 +355,7 @@ function handleAdditionalAdminRequest(): never
         'admin',
         true,
         'fileAdminCredentials',
-        static function (?array &$admin) use ($username, $password): bool {
+        static function (?array &$admin) use ($username, $password, $profile): bool {
 
             if ($admin === null) {
                 return false;
@@ -367,9 +370,11 @@ function handleAdditionalAdminRequest(): never
                 }
             }
 
-            $admin['additional'][] = [
+            $admin['additional'][] = $profile + [
                 'username' => $username,
-                'hash' => password_hash($password, PASSWORD_DEFAULT)
+                'hash' => password_hash($password, PASSWORD_DEFAULT),
+                'active' => true,
+                'statusVersion' => bin2hex(random_bytes(16))
             ];
 
             return true;
@@ -495,6 +500,13 @@ function handleAdminRequest(): void
 
     // Maintenance and account creation
     try {
+        // Prime session validation outside any storage transaction.
+        if ((isset($_SESSION['admin']) || isset($_SESSION['staff']) || isset($_SESSION['customer'])) && currentAccount() === null) {
+            authResponse(403, 'Account inactive or session expired. Sign in again.');
+        }
+        if (in_array($action, ['set_admin_status','edit_admin_profile','set_customer_status'], true)) {
+            remsHandleSuperAdminAccountChange($action);
+        }
         if ($action === 'set_maintenance') {
             handleMaintenanceChange();
         }
@@ -516,10 +528,10 @@ function handleAdminRequest(): void
         $staffAction = in_array($action, [
             'list_staff',
             'create_staff',
-            'set_staff_status'
+            'set_staff_status', 'edit_staff'
         ], true);
 
-        if (isset($_SESSION['super_admin']) && !$staffAction) {
+        if (isset($_SESSION['super_admin']) && !$staffAction && $action !== 'audit_read') {
             authResponse(403, 'Use the Super Admin maintenance dashboard.');
         }
 
@@ -539,6 +551,10 @@ function handleAdminRequest(): void
             503,
             'System maintenance controls are temporarily unavailable.'
         );
+    }
+
+    if ($action === 'customer_admin_list') {
+        authResponse(403, 'Customer account management is restricted.');
     }
 
     // Customer requests
@@ -591,10 +607,43 @@ function handleAdminRequest(): void
         }
     }
 
+    // REMS_CASHIER_TEST_PAYMENT_V1
+    if (in_array($action, [
+        'cashier_test_payment_list',
+        'cashier_test_payment_proof',
+        'cashier_test_payment_decide'
+    ], true)) {
+        try {
+            require_once __DIR__ . '/cashier-payment.php';
+            remsHandleCashierTestPayment($action);
+        } catch (RuntimeException | JsonException | ValueError $error) {
+            error_log('REMS test payment: ' . $error->getMessage());
+            authResponse(500, 'Test payment verification is temporarily unavailable.');
+        }
+    }
+
+    // REMS_BOOKING_STAFF_TEST_V1
+    if (in_array($action, [
+        'booking_test_read',
+        'booking_test_cage_status',
+        'booking_test_stay_status'
+    ], true)) {
+        try {
+            require_once __DIR__ . '/booking-staff.php';
+            remsHandleBookingStaffTest($action);
+        } catch (RuntimeException | JsonException | ValueError $error) {
+            error_log('REMS booking staff: ' . $error->getMessage());
+            authResponse(500, 'Test booking management is temporarily unavailable.');
+        }
+    }
+
     // Shop requests
     if (in_array($action, [
         'shop_read',
+        'admin_pickup_read',
         'shop_status',
+        'staff_report_read',
+        'staff_service_payment_history',
         'staff_record_save',
         'shop_save',
         'sale_complete',
@@ -791,7 +840,12 @@ function handleAdminRequest(): void
 
         } else {
 
+            $adminRecord = remsFindAdminAccount($username);
+            if ($adminRecord === null || ($adminRecord['active'] ?? true) !== true) {
+                authResponse(401, 'The username or password is incorrect.');
+            }
             $_SESSION['admin'] = $username;
+            $_SESSION['admin_status_version'] = $adminRecord['statusVersion'] ?? 'legacy';
         }
 
         auditAuthentication(

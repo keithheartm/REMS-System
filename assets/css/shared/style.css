@@ -1998,3 +1998,654 @@ dialog .logo .brand-logo {
 }
 
 /* End REMS Registration Redesign */
+
+/* PawREM Staff role selection */
+#staff-account-dialog .rems-staff-role {
+    width: 100%;
+    min-height: 42px;
+    padding: 10px 36px 10px 12px;
+    border: 1px solid #d9c9bc;
+    border-radius: 8px;
+    background-color: #fffdf9;
+    color: #604536;
+    font: inherit;
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23955b3d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    transition: border-color .15s, box-shadow .15s;
+}
+
+#staff-account-dialog .rems-staff-role:hover {
+    border-color: #b96a43;
+}
+
+#staff-account-dialog .rems-staff-role:focus {
+    outline: none;
+    border-color: #c45c2d;
+    box-shadow: 0 0 0 3px rgba(196, 92, 45, .12);
+}
+
+#staff-account-dialog .rems-staff-role option {
+    background: #fffdf9;
+    color: #604536;
+}
+
+/* REMS navigation SVG icons */
+.sidebar .rems-nav-icon {
+    width: 20px;
+    height: 20px;
+    display: inline-block;
+    vertical-align: middle;
+    flex-shrink: 0;
+    color: inherit;
+}
+
+.sidebar button[data-section] > span[aria-hidden="true"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    min-width: 24px;
+    flex-shrink: 0;
+}
+
+/* PawREM Staff Modal Redesign */
+
+#staff-account-dialog {
+    box-sizing: border-box;
+    width: min(640px, calc(100vw - 32px));
+    max-width: 640px;
+    max-height: calc(100dvh - 32px);
+    padding: 24px 26px;
+    margin: auto;
+    overflow-y: auto;
+    border: 1px solid #e6d9cf;
+    border-radius: 16px;
+    background: #fffdf9;
+    color: #503b2e;
+    box-shadow: 0 18px 60px rgba(49, 30, 18, .18);
+}
+
+#staff-account-dialog *,
+#staff-account-dialog *::before,
+#staff-account-dialog *::after {
+    box-sizing: border-box;
+}
+
+#staff-account-dialog h2 {
+    font-size: 21px;
+    font-weight: 700;
+    margin: 0 32px 6px 0;
+    color: var(--rust, #b94e29);
+}
+
+#staff-account-dialog .sam-subtitle {
+    font-size: 13px;
+    line-height: 1.5;
+    color: #827064;
+}
+
+#staff-account-dialog .close {
+    top: 15px;
+    right: 18px;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: transparent;
+    color: #765b4b;
+    cursor: pointer;
+}
+
+#staff-account-dialog .close:hover {
+    background: #f4e9df;
+}
+
+#staff-account-form {
+    display: grid;
+    gap: 12px;
+    margin-top: 20px;
+}
+
+#staff-account-dialog .sam-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 14px;
+}
+
+#staff-account-dialog .sam-full {
+    grid-column: 1 / -1;
+}
+
+#staff-account-dialog label {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: #594437;
+}
+
+#staff-account-dialog label b {
+    color: #b94e29;
+    font-weight: 500;
+}
+
+#staff-account-dialog input:not([type="hidden"]),
+#staff-account-dialog select {
+    width: 100%;
+    min-width: 0;
+    height: 39px;
+    min-height: 39px;
+    padding: 9px 12px;
+    border: 1px solid #dfd2c8;
+    border-radius: 9px;
+    background-color: #fff;
+    color: #49382e;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 400;
+    transition: border-color .15s, box-shadow .15s;
+}
+
+#staff-account-dialog input::placeholder {
+    color: #a29489;
+}
+
+#staff-account-dialog input:focus,
+#staff-account-dialog select:focus {
+    outline: none;
+    border-color: #c56a43;
+    box-shadow: 0 0 0 3px rgba(185, 78, 41, .09);
+}
+
+#staff-account-dialog input[readonly] {
+    background: #f4efe9;
+    color: #8a776a;
+}
+
+#staff-account-dialog .rems-staff-role {
+    padding-right: 36px;
+    background-color: #fffdf9;
+}
+
+#staff-account-dialog .sam-role-section {
+    border-top: 1px solid #eadfd6;
+    padding-top: 13px;
+}
+
+#staff-account-dialog .sam-role-preview {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 10px 12px;
+    margin-top: 9px;
+    border: 1px solid #eadbce;
+    border-radius: 9px;
+    background: #faf1e7;
+}
+
+#staff-account-dialog .sam-role-icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: #f2e0cf;
+    color: #b45b32;
+}
+
+#staff-account-dialog .sam-role-preview strong {
+    display: block;
+    font-size: 13px;
+    color: #65432f;
+}
+
+#staff-account-dialog .sam-role-preview p {
+    margin-top: 3px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: #816c5e;
+}
+
+#staff-account-dialog .sam-password-note {
+    margin-top: 7px;
+    font-size: 11px;
+    color: #897365;
+}
+
+#staff-account-dialog #staff-account-error {
+    font-size: 12px;
+    color: #b42318;
+    line-height: 1.5;
+}
+
+#staff-account-dialog #staff-account-error:empty {
+    display: none;
+}
+
+#staff-account-dialog .sam-footer {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 9px;
+    padding-top: 14px;
+    margin-top: 2px;
+    border-top: 1px solid #eadfd6;
+}
+
+#staff-account-dialog .sam-footer button {
+    width: auto;
+    min-height: 38px;
+    padding: 9px 16px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#staff-account-dialog #sam-cancel {
+    background: transparent;
+    border: 1px solid #dfd2c8;
+    color: #654b3a;
+}
+
+#staff-account-dialog #sam-cancel:hover {
+    background: #f6eee6;
+}
+
+#staff-account-dialog [hidden] {
+    display: none !important;
+}
+
+@media (max-width: 480px) {
+    #staff-account-dialog {
+        padding: 20px 18px;
+        width: calc(100vw - 24px);
+    }
+
+    #staff-account-dialog .sam-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+    }
+
+    #staff-account-dialog .sam-footer button {
+        flex: 1;
+    }
+}
+
+/* End PawREM Staff Modal Redesign */
+
+/* PawREM Enhanced Staff Role Dropdown */
+
+#staff-account-dialog .sam-select {
+    position: relative;
+    min-width: 0;
+}
+
+#staff-account-dialog .sam-select-native {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+}
+
+#staff-account-dialog .sam-select-trigger {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 40px;
+    padding: 9px 12px;
+    border: 1px solid #dfd2c8;
+    border-radius: 9px;
+    background: #fffdf9;
+    color: #604536;
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+
+#staff-account-dialog .sam-select-trigger:hover,
+#staff-account-dialog .sam-select-trigger:focus-visible,
+#staff-account-dialog .sam-select-trigger[aria-expanded="true"] {
+    border-color: #bd623b;
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(185,78,41,.08);
+}
+
+#staff-account-dialog .sam-select-value {
+    flex: 1;
+}
+
+#staff-account-dialog .sam-select-chevron {
+    display: flex;
+    color: #956347;
+    transition: transform .15s ease;
+}
+
+#staff-account-dialog
+.sam-select-trigger[aria-expanded="true"]
+.sam-select-chevron {
+    transform: rotate(180deg);
+}
+
+#staff-account-dialog .sam-select-menu {
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 0;
+    right: 0;
+    z-index: 50;
+    padding: 5px;
+    border: 1px solid #e4d4c7;
+    border-radius: 10px;
+    background: #fffdf9;
+    box-shadow: 0 8px 24px rgba(67,40,24,.14);
+}
+
+#staff-account-dialog .sam-select-option {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    padding: 10px 11px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: #604536;
+    text-align: left;
+    cursor: pointer;
+}
+
+#staff-account-dialog .sam-select-option:hover,
+#staff-account-dialog .sam-select-option:focus-visible {
+    background: #faf0e6;
+    outline: 1px solid #dfbca5;
+}
+
+#staff-account-dialog .sam-select-option[aria-selected="true"] {
+    background: #f4e1d1;
+    color: #a74c28;
+}
+
+#staff-account-dialog .sam-select-option svg,
+#staff-account-dialog .sam-select-trigger svg {
+    flex-shrink: 0;
+    color: #b65a32;
+}
+
+#staff-account-dialog .sam-option-text {
+    display: grid;
+    gap: 3px;
+}
+
+#staff-account-dialog .sam-option-text strong {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#staff-account-dialog .sam-option-text small {
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.4;
+    color: #8a7363;
+}
+
+/* End PawREM Enhanced Staff Role Dropdown */
+
+
+/* REMS_SUPER_ADMIN_USER_LAYOUT_V1: only the Super Admin User Management view. */
+#rems-super-admin-users .staff-accounts-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .75rem;
+}
+
+#rems-super-admin-users .staff-accounts-heading .primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    width: auto;
+    white-space: nowrap;
+}
+
+#rems-super-admin-users .staff-accounts-heading .primary svg {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+}
+
+#rems-super-admin-users .staff-account-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .6rem;
+}
+
+#rems-super-admin-users .staff-account-row > :first-child {
+    flex: 1 1 12rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+#rems-super-admin-users .staff-account-row > :not(:first-child) {
+    flex: 0 0 auto;
+}
+
+#rems-super-admin-users .staff-account-row > div:first-child {
+    display: grid;
+    gap: .25rem;
+}
+
+#rems-super-admin-users .staff-account-row > div:first-child small {
+    display: block;
+}
+
+#rems-super-admin-users .staff-account-row .customer-order-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .4rem;
+    width: auto;
+}
+
+#rems-super-admin-users .staff-account-row button.filter {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .35rem;
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+    #rems-super-admin-users .staff-account-row > :first-child {
+        flex-basis: 100%;
+    }
+}
+
+/* REMS_TRANSACTION_HISTORY_LAYOUT_V2 - Admin Transaction History only. */
+#admin[data-role="admin"] #admin-transactions {
+    min-width: 0;
+    max-width: 100%;
+}
+#admin[data-role="admin"] #admin-transactions .admin-history-table {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+}
+#admin[data-role="admin"] #admin-transactions .transaction-history-scroll {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    max-height: min(62vh, 640px);
+    overflow: auto;
+    scrollbar-gutter: stable;
+}
+#admin[data-role="admin"] #admin-transactions .transaction-history-scroll table {
+    width: 100%;
+    min-width: 900px;
+    max-width: 100%;
+    table-layout: fixed;
+}
+#admin[data-role="admin"] #admin-transactions .transaction-history-scroll table :is(th, td) {
+    min-width: 0;
+    max-width: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    box-sizing: border-box;
+    vertical-align: middle;
+}
+#admin[data-role="admin"] #admin-transactions table :is(th, td):nth-child(1) { width: 12%; }
+#admin[data-role="admin"] #admin-transactions table :is(th, td):nth-child(2) { width: 11%; }
+#admin[data-role="admin"] #admin-transactions table :is(th, td):nth-child(3) { width: 8%; }
+#admin[data-role="admin"] #admin-transactions table :is(th, td):nth-child(4) { width: 12%; }
+#admin[data-role="admin"] #admin-transactions table :is(th, td):nth-child(5) {
+    width: 20%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+}
+#admin[data-role="admin"] #admin-transactions table td:nth-child(5) > * {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+#admin[data-role="admin"] #admin-transactions table :is(th, td):nth-child(6) { width: 4%; }
+#admin[data-role="admin"] #admin-transactions table :is(th, td):nth-child(7) { width: 7%; }
+#admin[data-role="admin"] #admin-transactions table :is(th, td):nth-child(8) { width: 9%; }
+#admin[data-role="admin"] #admin-transactions table :is(th, td):nth-child(9) { width: 9%; }
+#admin[data-role="admin"] #admin-transactions table td:nth-child(9) span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+#admin[data-role="admin"] #admin-transactions table :is(th, td):nth-child(10) {
+    width: 8%;
+    position: sticky;
+    right: 0;
+    z-index: 2;
+    white-space: nowrap;
+    overflow-wrap: normal;
+}
+#admin[data-role="admin"] #admin-transactions table tbody td:nth-child(10) {
+    background-color: inherit;
+}
+#admin[data-role="admin"] #admin-transactions table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+}
+#admin[data-role="admin"] #admin-transactions table thead th:nth-child(10) {
+    z-index: 4;
+}
+#admin[data-role="admin"] #admin-transactions table td:nth-child(10) :is(button, a) {
+    max-width: 100%;
+    white-space: nowrap;
+}
+
+/* REMS_SIDEBAR_ZOOM_WRAP_V1: keep long navigation labels inside the sidebar. */
+#admin:is([data-role="admin"], [data-role="staff"], [data-role="super_admin"]) .sidebar nav,
+#admin:is([data-role="admin"], [data-role="staff"], [data-role="super_admin"]) .sidebar nav form {
+    min-width: 0;
+    max-width: 100%;
+}
+#admin:is([data-role="admin"], [data-role="staff"], [data-role="super_admin"]) .sidebar nav :is(button, a) {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    text-align: left;
+    height: auto;
+}
+#admin:is([data-role="admin"], [data-role="staff"], [data-role="super_admin"]) .sidebar nav :is(button, a) > [aria-hidden="true"],
+#admin:is([data-role="admin"], [data-role="staff"], [data-role="super_admin"]) .sidebar nav .rems-nav-icon,
+#admin:is([data-role="admin"], [data-role="staff"], [data-role="super_admin"]) .sidebar nav .request-nav-count {
+    flex-shrink: 0;
+}
+
+/* REMS_CASHIER_SALES_REPORT_V2: scoped strictly to Cashier Reports. */
+#staff-role-report .cashier-report-filters[hidden] { display: none !important; }
+#admin[data-role="staff"][data-staff-role="cashier"][data-page="Reports"] #staff-report-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+    gap: 12px;
+    margin: 16px 0;
+}
+#admin[data-role="staff"][data-staff-role="cashier"][data-page="Reports"] .cashier-sales-stat {
+    min-width: 0;
+    width: auto;
+    min-height: 84px;
+    box-sizing: border-box;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+}
+#admin[data-role="staff"][data-staff-role="cashier"][data-page="Reports"] .cashier-sales-stat small {
+    display: block;
+    margin-bottom: 6px;
+}
+#admin[data-role="staff"][data-staff-role="cashier"][data-page="Reports"] .cashier-sales-stat strong {
+    display: block;
+    font-size: 1.35rem;
+    overflow-wrap: anywhere;
+}
+#admin[data-role="staff"][data-staff-role="cashier"][data-page="Reports"] .cashier-report-filters {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 0 12px;
+}
+#admin[data-role="staff"][data-staff-role="cashier"][data-page="Reports"] .cashier-report-filters label {
+    display: grid;
+    gap: 5px;
+    flex: 0 1 210px;
+    min-width: min(160px, 100%);
+    font-size: .85rem;
+}
+#admin[data-role="staff"][data-staff-role="cashier"][data-page="Reports"] .cashier-report-filters select {
+    min-height: 38px;
+    width: 100%;
+    max-width: 100%;
+}
+#admin[data-role="staff"][data-staff-role="cashier"][data-page="Reports"] .cashier-report-filters button {
+    margin-left: auto;
+    min-height: 38px;
+}
+#admin[data-role="staff"][data-staff-role="cashier"][data-page="Reports"] #staff-role-report .customer-table {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+}
+#admin[data-role="staff"][data-staff-role="cashier"][data-page="Reports"] #staff-role-report table {
+    width: 100%;
+    table-layout: fixed;
+    min-width: 760px;
+}
+#admin[data-role="staff"][data-staff-role="cashier"][data-page="Reports"] #staff-role-report th,
+#admin[data-role="staff"][data-staff-role="cashier"][data-page="Reports"] #staff-role-report td {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    vertical-align: top;
+}
+#admin[data-role="staff"][data-staff-role="cashier"][data-page="Reports"] #staff-role-report th:nth-child(1) { width: 12%; }
+#admin[data-role="staff"][data-staff-role="cashier"][data-page="Reports"] #staff-role-report th:nth-child(2) { width: 17%; }
+#admin[data-role="staff"][data-staff-role="cashier"][data-page="Reports"] #staff-role-report th:nth-child(3) { width: 14%; }
+#admin[data-role="staff"][data-staff-role="cashier"][data-page="Reports"] #staff-role-report th:nth-child(4) { width: 33%; }
+#admin[data-role="staff"][data-staff-role="cashier"][data-page="Reports"] #staff-role-report th:nth-child(n+5) { width: 12%; text-align: right; }
+#admin[data-role="staff"][data-staff-role="cashier"][data-page="Reports"] #staff-role-report td:nth-child(n+5) {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}

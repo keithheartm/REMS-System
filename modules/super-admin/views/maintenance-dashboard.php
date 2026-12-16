@@ -4,8 +4,8 @@ if (empty($isSuperAdmin)) {
     http_response_code(404);
     exit;
 }
-$navigation = ['overview' => ['▦', 'Maintenance Overview'], 'history' => ['◷', 'Maintenance History'],
-    'users' => ['♙', 'User Management'], 'audit' => ['≡', 'Audit Logs']];
+$navigation = ['overview' => ['dashboard', 'Maintenance Overview'], 'history' => ['history', 'Maintenance History'],
+    'users' => ['users', 'User Management'], 'audit' => ['audit', 'Audit Logs']];
 $selected = $_GET['maintenance'] ?? 'overview';
 if (!is_string($selected) || !isset($navigation[$selected])) $selected = 'overview';
 $formatChangeTime = static fn(string $date): string =>
@@ -21,7 +21,7 @@ $formatChangeTime = static fn(string $date): string =>
             <form method="get">
                 <?php foreach ($navigation as $key => [$icon, $label]): ?>
                 <button type="submit" name="maintenance" value="<?= $key ?>" <?= $selected === $key ? 'aria-current="page"' : '' ?>>
-                    <span aria-hidden="true"><?= $icon ?></span><?= $label ?>
+                    <span aria-hidden="true"><?= remsNavigationIcon($icon) ?></span><?= $label ?>
                 </button>
                 <?php endforeach; ?>
             </form>

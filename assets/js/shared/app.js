@@ -34,7 +34,7 @@ const sampleProducts = JSON.parse(
     document.querySelector('#initial-products').textContent
 );
 
-const storageKey = 'rems-demo-products';
+const storageKey = 'rems-demo-products' + (admin.dataset.workspace === 'shop' ? '' : ':' + admin.dataset.workspace);
 let products = sampleProducts.map(product => [...product]);
 
 try {
@@ -67,25 +67,42 @@ const adminHistoryPages = [
 
 // Navigation
 function showSection(name) {
+    // REMS_ROLE_NAVIGATION_ALLOWLIST_V1
+    if (admin.dataset.role === 'staff') {
+        const allowedByRole = {
+            cashier: ['Dashboard', 'Point of Sale', 'Reservation', 'Transaction History', 'Reports', 'Settings'],
+            inventory: ['Dashboard', 'Inventory', 'Reports', 'Settings'],
+            booking: ['Dashboard', 'Customers', 'Pets', 'Grooming & Pet Hotel', 'Booking', 'Transaction History', 'Reports', 'Settings']
+        };
+        const allowed = allowedByRole[admin.dataset.staffRole] ?? ['Dashboard', 'Settings'];
+        if (!allowed.includes(name)) return;
+    }
     if (
         admin.dataset.role === 'admin' &&
         [
             'Point of Sale',
-            'Booking',
-            'Reservation',
+            'Customers',
             'Pets',
-            'Grooming & Pet Hotel'
+            'Audit Logs'
         ].includes(name)
     ) return;
 
+    // REMS_CASHIER_HISTORY_V1: Cashier uses a scoped Staff view, never Admin history.
+    const cashierHistory = admin.dataset.role === 'staff' &&
+        ['cashier', 'booking'].includes(admin.dataset.staffRole) && name === 'Transaction History';
     if (
         admin.dataset.role === 'staff' &&
         [
-            'Reports',
             'User Management',
             ...adminHistoryPages
-        ].includes(name)
+        ].includes(name) && !cashierHistory
     ) return;
+
+    const staffReportView = admin.dataset.role === 'staff' &&
+        (name === 'Reports' || cashierHistory);
+    if (staffReportView && !['cashier', 'inventory', 'booking'].includes(admin.dataset.staffRole)) return;
+    const staffReportPanel = document.querySelector('#staff-role-report');
+    if (staffReportPanel) staffReportPanel.hidden = !staffReportView;
 
     const currentPage = admin.dataset.page;
 
@@ -106,7 +123,7 @@ function showSection(name) {
     document.querySelector('#inventory').hidden =
         name !== 'Inventory';
 
-    document.querySelector('#operations').hidden = [
+    document.querySelector('#operations').hidden = staffReportView || [
         'Dashboard',
         'Inventory',
         'Point of Sale',
@@ -137,7 +154,8 @@ function showSection(name) {
         Inventory: ['inventory', '#inventory'],
         'Point of Sale': ['pos', '#pos'],
         Booking: ['booking', '#operations'],
-        'Grooming & Pet Hotel': ['booking', '#operations']
+        'Grooming & Pet Hotel': ['booking', '#operations'],
+        Reservation: ['pickup', '#reservation-page']
     };
 
     const module = modules[name];
@@ -190,7 +208,7 @@ document.addEventListener('DOMContentLoaded', () => initializeShop());
 document.querySelectorAll('[data-section]').forEach(button => {
     button.addEventListener('click', () => {
         if (button.closest('.low')) {
-            filter.setAttribute('aria-pressed', 'true');
+            filter.value = 'low';
             category.value = '';
             search.value = '';
             page = 1;
@@ -764,8 +782,7 @@ sellingAmount.addEventListener('input', () => {
 function matchingInventoryProducts() {
     const query = search.value.trim().toLowerCase();
 
-    const lowOnly =
-        filter.getAttribute('aria-pressed') === 'true';
+    const selectedStockStatus = filter.value;
 
     return products
         .map((product, index) => ({ product, index }))
@@ -777,7 +794,7 @@ function matchingInventoryProducts() {
             (!category.value ||
                 product[1] === category.value) &&
 
-            (!lowOnly || isLowStock(product))
+            (selectedStockStatus === 'all' || inventoryStockStatus(product) === selectedStockStatus)
         );
 }
 
@@ -981,7 +998,7 @@ if (matchingBatches.length > 1) {
             const actions = appendCell(row, '');
 
             for (
-                const [label, mode] of isStaff
+                const [label, mode] of !canManageInventory
                     ? [['◉ View', 'view']]
                     : [
                         ['◉ View', 'view'],
@@ -1549,18 +1566,11 @@ search.addEventListener('input', resetPage);
 
 category.addEventListener('change', resetPage);
 
-filter.addEventListener('click', () => {
-    filter.setAttribute(
-        'aria-pressed',
-        filter.getAttribute('aria-pressed') !== 'true'
-    );
-
-    resetPage();
-});
+filter.addEventListener('change', resetPage);
 
 // Add, Edit and View Product
 function openProduct(mode, index = -1) {
-    if (isStaff && mode !== 'view') return;
+    if (!canManageInventory && mode !== 'view') return;
 
     productIndex = index;
 
@@ -1739,7 +1749,7 @@ document.querySelector('#add-product')
 productForm.addEventListener('submit', async event => {
     event.preventDefault();
 
-    if (isStaff) return;
+    if (!canManageInventory) return;
 
     if (pendingPhoto) {
         photoError.textContent =
@@ -2111,7 +2121,7 @@ itemForm.elements.quantity.addEventListener(
 document.querySelector('#add-item')
     .addEventListener('click', () => {
 
-        if (isStaff || addingStock) return;
+        if (!canManageInventory || addingStock) return;
 
         itemForm.reset();
 
@@ -2163,7 +2173,7 @@ itemForm.addEventListener('submit', async event => {
 
     event.preventDefault();
 
-    if (isStaff || addingStock) return;
+    if (!canManageInventory || addingStock) return;
 
     const index = products.findIndex(entry =>
         entry[6] === itemForm.elements.productId.value

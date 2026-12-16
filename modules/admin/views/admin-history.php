@@ -82,6 +82,7 @@ foreach ($historyPages as $title => [$key, $description, $columns]):
             <p class="retail-message" id="<?= $key ?>-history-message" role="status"></p>
         </form>
         <div class="inventory-table admin-history-table">
+            <?php if ($key === 'transactions'): ?><div class="transaction-history-scroll" tabindex="0" aria-label="Transaction records"><?php endif; ?>
             <table>
                 <thead>
                     <tr><?php foreach ($columns as $column): ?>
@@ -90,6 +91,7 @@ foreach ($historyPages as $title => [$key, $description, $columns]):
                 </thead>
                 <tbody id="<?= $key ?>-history-rows"></tbody>
             </table>
+            <?php if ($key === 'transactions'): ?></div><?php endif; ?>
             <footer><span id="<?= $key ?>-history-count"></span>
                 <div class="pagination" id="<?= $key ?>-history-pages"></div>
             </footer>

@@ -48,8 +48,29 @@ function remsHotelQuotation(array $data, string $username, array $input): array 
 
 // Test holds use a separate state collection, never real appointment or sales rows.
 function remsHotelActiveHolds(array $data, DateTimeImmutable $now): array {
-    return array_values(array_filter($data['hotelTestReservations'] ?? [], static fn($r) => is_array($r) && remsHotelHoldIsActive($r, $now)));
+    // REMS_BOOKING_STAFF_TEST_V1
+    $holds = [];
+    foreach ($data['hotelTestReservations'] ?? [] as $row) {
+        if (!is_array($row) || !remsHotelHoldIsActive($row, $now)) continue;
+        if (($row['status'] ?? '') === 'Test Checked In' && $row['checkout'] <= $now->format('Y-m-d')) {
+            // Do not release an overdue occupied cage before actual check-out.
+            // This is an availability copy; the original checkout date remains unchanged.
+            $row['checkout'] = '9999-12-31';
+        }
+        $holds[] = $row;
+    }
+    return $holds;
 }
+function remsHotelMaintenanceCages(array $data): array {
+    $maintenance = [];
+    foreach ($data['hotelCageMaintenance'] ?? [] as $id => $enabled) {
+        if ($enabled === true && is_string($id) && preg_match('/\AC-(?:0[1-9]|10)\z/', $id)) {
+            $maintenance[$id] = true;
+        }
+    }
+    return $maintenance;
+}
+
 function remsHotelHeldCount(array $data,string $night,DateTimeImmutable $now): int {
     $count=0;
     foreach(remsHotelActiveHolds($data,$now) as $r) if($r['date'] <= $night && $night < $r['checkout']) $count+=count($r['pets']);
@@ -68,11 +89,11 @@ function remsHotelCreateTestHold(array &$data,string $username,array $input): ar
         $bytes=base64_decode($parts[2],true); $image=$bytes===false?false:@getimagesizefromstring($bytes);
         if ($image===false||strlen($bytes)>5242880||$image['mime']!==$parts[1]||$image[0]*$image[1]>20000000) authResponse(422,'Invalid test image.');
         foreach (['hotelTestReservations','groomingReservations'] as $collection) foreach ($data[$collection]??[] as $previous) if (($previous['transactionReference']??null)===$transaction) authResponse(409,'Test reference already used.');
-        $proof=['mime'=>$parts[1],'sha256'=>hash('sha256',$bytes),'bytes'=>strlen($bytes)];
+        $proof=['mime'=>$parts[1],'sha256'=>hash('sha256',$bytes),'bytes'=>strlen($bytes), 'imageData'=>$encoded];
     }
     $q=remsHotelQuotation($data,$username,$input);
     $start=$input['date']; $end=$input['checkout'];
-    $used=[]; $legacy=0;
+    $used=remsHotelMaintenanceCages($data); $legacy=0;
     foreach(remsHotelActiveHolds($data,$now) as $r) if($r['date']<$end && $r['checkout']>$start) foreach($r['pets'] as $p) $used[$p['cage']]=true;
     // Legacy stays have no reliable cage IDs. Do not allocate numbered test cages over them.
     for($d=hotelDate($start);$d<hotelDate($end);$d=$d->modify('+1 day')) $legacy=max($legacy,hotelOccupiedOn($data['shop']['records'][APPOINTMENTS]??[],$d->format('Y-m-d'),$now));
@@ -99,19 +120,22 @@ function remsHotelEffectiveStatus(array $row, DateTimeImmutable $now): string {
 
 function remsHotelHoldIsActive(array $row, DateTimeImmutable $now): bool {
     return ($row['developmentTest'] ?? false) === true
-        && in_array(remsHotelEffectiveStatus($row, $now), ['Test Hold','Awaiting Payment','Pending Payment Verification'], true);
+        // REMS_CASHIER_TEST_PAYMENT_V1: keep confirmed cages until checkout.
+        && (in_array(remsHotelEffectiveStatus($row, $now), ['Test Hold','Awaiting Payment','Pending Payment Verification'], true)
+            || (($row['status'] ?? '') === 'Test Confirmed' && ($row['checkout'] ?? '') > $now->format('Y-m-d'))
+            || ($row['status'] ?? '') === 'Test Checked In');
 }
 
 function remsHotelTestAvailability(array $data, array $appointments, string $night, DateTimeImmutable $now): int {
     // Existing legacy stays lack numbered cage assignments; test allocations cannot safely overlap.
     if (hotelOccupiedOn($appointments, $night, $now) > 0) return 0;
-    return max(0, 10 - remsHotelHeldCount($data, $night, $now));
+    return max(0, 10 - count(remsHotelMaintenanceCages($data)) - remsHotelHeldCount($data, $night, $now));
 }
 
 function remsHotelPublicReservation(array $row, DateTimeImmutable $now): array {
     $fields = ['id','customer','date','checkout','time','nights','total','downPayment','remaining','amountPaid',
         'paymentMethod','paymentStatus','transactionReference','status','expiresAt','createdAt','developmentTest',
-        'cancellationReason','cancelledAt','provisional'];
+        'cancellationReason','cancelledAt','provisional','rejectionReason'];
     $public = array_intersect_key($row, array_flip($fields));
     $public['status'] = remsHotelEffectiveStatus($row, $now);
     $public['canCancel'] = remsHotelHoldIsActive($row, $now) && (int)($row['amountPaid'] ?? 0) === 0;

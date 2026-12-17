@@ -11,7 +11,7 @@
     const closeButton = dialog.querySelector('.close');
     const submitButton = form.querySelector('button[type="submit"]');
     const passwords = [form.elements.password, form.elements.confirmation];
-    const profileFields = ['first_name','middle_name','last_name','email','contact_number'];
+    const profileFields = ['first_name', 'middle_name', 'last_name', 'email', 'contact_number'];
 
     function openEditor(button = null) {
         form.reset();
@@ -19,9 +19,9 @@
         form.elements.action.value = editing ? 'edit_admin_profile' : 'create_admin';
         form.elements.username.readOnly = editing;
         form.elements.username.value = editing ? button.dataset.username : '';
-        const keys = ['firstName','middleName','lastName','email','contactNumber'];
+        const keys = ['firstName', 'middleName', 'lastName', 'email', 'contactNumber'];
         profileFields.forEach((field, index) => {
-            form.elements[field].value = editing ? (button.dataset[keys[index]] || '') : '';
+            form.elements[field].value = editing ? button.dataset[keys[index]] || '' : '';
         });
         for (const field of passwords) {
             field.disabled = editing;
@@ -39,20 +39,22 @@
     closeButton.addEventListener('click', () => {
         if (!submitButton.disabled) dialog.close();
     });
-    dialog.addEventListener('cancel', event => {
+    dialog.addEventListener('cancel', (event) => {
         if (submitButton.disabled) event.preventDefault();
     });
 
     async function send(data) {
         const response = await fetch(location.pathname, {
-            method: 'POST', body: data, headers: { Accept: 'application/json' }
+            method: 'POST',
+            body: data,
+            headers: { Accept: 'application/json' }
         });
         const result = await response.json();
         if (!response.ok) throw new Error(result.message || 'Account request failed.');
         return result;
     }
 
-    form.addEventListener('submit', async event => {
+    form.addEventListener('submit', async (event) => {
         event.preventDefault();
         if (submitButton.disabled) return;
         errorMessage.textContent = '';
@@ -83,15 +85,21 @@
         }
     });
 
-    document.addEventListener('click', async event => {
+    document.addEventListener('click', async (event) => {
         const edit = event.target.closest('[data-rems-edit-admin]');
-        if (edit) { openEditor(edit); return; }
+        if (edit) {
+            openEditor(edit);
+            return;
+        }
         const button = event.target.closest('[data-rems-account-status]');
         if (!button || button.disabled) return;
         const active = button.dataset.active === '1';
         const customer = button.dataset.remsAccountStatus === 'customer';
-        const targetMessage = customer ? document.querySelector('#customer-account-message') : successMessage;
-        if (!window.confirm((active ? 'Activate ' : 'Deactivate ') + button.dataset.username + '?')) return;
+        const targetMessage = customer
+            ? document.querySelector('#customer-account-message')
+            : successMessage;
+        if (!window.confirm((active ? 'Activate ' : 'Deactivate ') + button.dataset.username + '?'))
+            return;
         button.disabled = true;
         try {
             const data = new FormData();
@@ -146,13 +154,9 @@
                     originalDisplay.set(row, row.style.display);
                 }
 
-                const visible =
-                    index >= (page - 1) * pageSize &&
-                    index < page * pageSize;
+                const visible = index >= (page - 1) * pageSize && index < page * pageSize;
 
-                row.style.display = visible
-                    ? originalDisplay.get(row)
-                    : 'none';
+                row.style.display = visible ? originalDisplay.get(row) : 'none';
             });
 
             const pageText = 'Page ' + page + ' of ' + pages;
@@ -180,14 +184,12 @@
         render();
     }
 
-    const admins = document.querySelector(
-        '[aria-labelledby="administrator-accounts-heading"]'
-    );
+    const admins = document.querySelector('[aria-labelledby="administrator-accounts-heading"]');
 
     attachPager(
         admins,
         () => [...admins.querySelectorAll('.staff-account-row')].slice(1),
-        pager => admins.append(pager)
+        (pager) => admins.append(pager)
     );
 
     const staff = document.querySelector('#staff-account-list');
@@ -195,16 +197,14 @@
     attachPager(
         staff,
         () => [...staff.querySelectorAll('.staff-account-row')],
-        pager => staff.after(pager)
+        (pager) => staff.after(pager)
     );
 
-    const customers = document.querySelector(
-        '[aria-labelledby="customer-accounts-heading"] tbody'
-    );
+    const customers = document.querySelector('[aria-labelledby="customer-accounts-heading"] tbody');
 
     attachPager(
         customers,
         () => [...customers.querySelectorAll('tr')],
-        pager => customers.closest('table').after(pager)
+        (pager) => customers.closest('table').after(pager)
     );
 })();

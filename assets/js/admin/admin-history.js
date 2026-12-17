@@ -1,8 +1,18 @@
 /* Administrator transaction and audit views. Local transaction rows and server-paginated audit results share rendering and export helpers. */
 
 const historyPageSize = 15;
-const historyTime = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' });
-const historyRoles = { admin: 'Administrator', staff: 'Staff', customer: 'Customer', super_admin: 'Super Admin', system: 'System' };
+const historyTime = new Intl.DateTimeFormat('en-PH', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Manila'
+});
+const historyRoles = {
+    admin: 'Administrator',
+    staff: 'Staff',
+    customer: 'Customer',
+    super_admin: 'Super Admin',
+    system: 'System'
+};
 const transactionFilters = retail('#admin-transactions .history-filters');
 const auditFilters = retail('#admin-audit .history-filters');
 const auditMessage = retail('#audit-history-message');
@@ -17,7 +27,7 @@ function historyValues(form) {
 
 // Gets visible table headers so details and export columns follow the page layout.
 function historyColumns(key) {
-    return [...retail('#admin-' + key + ' thead tr').cells].map(cell => cell.textContent);
+    return [...retail('#admin-' + key + ' thead tr').cells].map((cell) => cell.textContent);
 }
 
 // Renders history rows with text or prepared controls and adds a full-width empty result message.
@@ -27,18 +37,21 @@ function renderHistoryRows(key, entries, emptyMessage) {
     for (const entry of entries) {
         const row = rows.insertRow();
         for (const value of entry) {
-            const cell = appendCell(row, value instanceof Node ? '' : value ?? '—');
+            const cell = appendCell(row, value instanceof Node ? '' : (value ?? '—'));
             if (value instanceof Node) cell.append(value);
         }
     }
-    if (!entries.length) appendCell(rows.insertRow(), emptyMessage).colSpan = historyColumns(key).length;
+    if (!entries.length)
+        appendCell(rows.insertRow(), emptyMessage).colSpan = historyColumns(key).length;
 }
 
 // Builds pagination controls and describes the displayed result range.
 function renderHistoryPages(key, page, pages, total, from, to, change) {
     const controls = retail('#' + key + '-history-pages');
     controls.replaceChildren();
-    retail('#' + key + '-history-count').textContent = total ? 'Showing ' + from + '–' + to + ' of ' + total + ' records' : '0 records';
+    retail('#' + key + '-history-count').textContent = total
+        ? 'Showing ' + from + '–' + to + ' of ' + total + ' records'
+        : '0 records';
     if (pages <= 1) return;
     const previous = retailButton('‹', () => change(page - 1));
     previous.setAttribute('aria-label', 'Previous page');
@@ -63,7 +76,15 @@ function renderHistoryList(key, entries, page, row, onPage) {
     const start = (current - 1) * historyPageSize;
     const visible = entries.slice(start, start + historyPageSize);
     renderHistoryRows(key, visible.map(row), 'No matching records found.');
-    renderHistoryPages(key, current, pages, entries.length, start + 1, start + visible.length, onPage);
+    renderHistoryPages(
+        key,
+        current,
+        pages,
+        entries.length,
+        start + 1,
+        start + visible.length,
+        onPage
+    );
     return current;
 }
 
@@ -74,8 +95,15 @@ function historyBadge(label, type) {
 
 // Maps transaction and audit statuses to the badge colors used in their tables.
 function historyStatus(label) {
-    const moods = { Completed: 'success', Success: 'success', Scheduled: 'warning', Pending: 'warning',
-        Warning: 'warning', Cancelled: 'critical', Critical: 'critical' };
+    const moods = {
+        Completed: 'success',
+        Success: 'success',
+        Scheduled: 'warning',
+        Pending: 'warning',
+        Warning: 'warning',
+        Cancelled: 'critical',
+        Critical: 'critical'
+    };
     return historyBadge(label, moods[label] ?? '');
 }
 
@@ -84,37 +112,51 @@ function showHistoryDetails(title, columns, values, filename) {
     retail('#history-details-title').textContent = title;
     const fields = retail('#history-details-fields');
     fields.replaceChildren();
-    columns.forEach((label, index) => fields.append(retailNode('dt', '', label), retailNode('dd', '', values[index] ?? '—')));
+    columns.forEach((label, index) =>
+        fields.append(retailNode('dt', '', label), retailNode('dd', '', values[index] ?? '—'))
+    );
     const pdf = retail('#history-details-pdf');
     pdf.hidden = !filename;
-    pdf.onclick = filename ? () => downloadReceiptPdf(title,
-        columns.map((label, index) => label + ': ' + (values[index] ?? '—')).join('\n'), filename) : null;
+    pdf.onclick = filename
+        ? () =>
+              downloadReceiptPdf(
+                  title,
+                  columns.map((label, index) => label + ': ' + (values[index] ?? '—')).join('\n'),
+                  filename
+              )
+        : null;
     retail('#history-details-dialog').showModal();
 }
 
 // Fills a filter with deduplicated values and keeps the selected value if it remains available.
 function setHistoryChoices(select, values, labels = {}) {
     const selected = select.value;
-    select.replaceChildren(select.options[0], ...[...new Set(values.filter(Boolean))].sort()
-        .map(value => new Option(labels[value] ?? value, value)));
+    select.replaceChildren(
+        select.options[0],
+        ...[...new Set(values.filter(Boolean))]
+            .sort()
+            .map((value) => new Option(labels[value] ?? value, value))
+    );
     select.value = values.includes(selected) ? selected : '';
 }
 
 // Updates the figure displayed by each metric card in a history section.
 function setHistoryMetrics(key, values) {
-    retail('#admin-' + key).querySelectorAll('.history-metrics strong').forEach((node, index) => {
-        node.textContent = values[index];
-    });
+    retail('#admin-' + key)
+        .querySelectorAll('.history-metrics strong')
+        .forEach((node, index) => {
+            node.textContent = values[index];
+        });
 }
 
 // Quotes cells, protects spreadsheet formula prefixes and downloads the selected history rows as CSV.
 function csvHistory(filename, columns, rows) {
-    const csvCell = value => {
+    const csvCell = (value) => {
         const text = String(value ?? '');
         const safe = /^\s*[=+@-]/.test(text) && !/^-?\d+(?:\.\d+)?$/.test(text) ? "'" + text : text;
         return '"' + safe.replaceAll('"', '""') + '"';
     };
-    const csv = [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n');
+    const csv = [columns, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }));
     const link = retailNode('a');
     link.href = url;
@@ -127,77 +169,152 @@ function csvHistory(filename, columns, rows) {
 function transactionHistoryRows() {
     const sales = (records.Reports ?? []).map(([ref, customer, date, items, total]) => {
         const saved = transactionDetails[ref];
-        const quantity = [...String(items).matchAll(/(?:^|, )([0-9]+) × /g)].reduce((sum, match) => sum + Number(match[1]), 0);
+        const quantity = [...String(items).matchAll(/(?:^|, )([0-9]+) × /g)].reduce(
+            (sum, match) => sum + Number(match[1]),
+            0
+        );
         return {
-            ref, customer, date, items, total: Number(total), quantity: quantity || null, status: 'Completed',
+            ref,
+            customer,
+            date,
+            items,
+            total: Number(total),
+            quantity: quantity || null,
+            status: 'Completed',
             type: ref.startsWith('ORD-') ? 'Pickup Order' : 'Product Sale',
-            time: saved?.timestamp ? historyTime.format(new Date(saved.timestamp)) : formatDay(date),
-            sortTime: Date.parse(saved?.timestamp ?? date + 'T00:00:00+08:00'), processedBy: saved?.processedBy ?? '',
+            time: saved?.timestamp
+                ? historyTime.format(new Date(saved.timestamp))
+                : formatDay(date),
+            sortTime: Date.parse(saved?.timestamp ?? date + 'T00:00:00+08:00'),
+            processedBy: saved?.processedBy ?? ''
         };
     });
-    const bookings = (records[scheduleName] ?? []).map(([pet, service, date, time, status, , ref, customer]) => ({
-        ref: ref ?? '', customer: customer ? customer + ' / ' + pet : pet, date, time: formatDay(date) + ' · ' + time,
-        sortTime: Date.parse(date + 'T' + time + ':00+08:00'), items: service, quantity: null, total: null, processedBy: '',
-        type: customer ? 'Booking' : service === 'Grooming' ? 'Grooming' : 'Pet Hotel', status: status || 'Scheduled',
-    }));
+    const bookings = (records[scheduleName] ?? []).map(
+        ([pet, service, date, time, status, , ref, customer]) => ({
+            ref: ref ?? '',
+            customer: customer ? customer + ' / ' + pet : pet,
+            date,
+            time: formatDay(date) + ' · ' + time,
+            sortTime: Date.parse(date + 'T' + time + ':00+08:00'),
+            items: service,
+            quantity: null,
+            total: null,
+            processedBy: '',
+            type: customer ? 'Booking' : service === 'Grooming' ? 'Grooming' : 'Pet Hotel',
+            status: status || 'Scheduled'
+        })
+    );
     return [...sales, ...bookings].sort((a, b) => b.sortTime - a.sortTime);
 }
 
 // Converts a normalized transaction into the same column order used by the table, details and exports.
 function transactionHistoryValues(entry) {
-    return [entry.time, entry.ref || null, entry.type, entry.customer, entry.items, entry.quantity,
-        entry.total === null ? null : pesos(entry.total), entry.processedBy || null, entry.status];
+    return [
+        entry.time,
+        entry.ref || null,
+        entry.type,
+        entry.customer,
+        entry.items,
+        entry.quantity,
+        entry.total === null ? null : pesos(entry.total),
+        entry.processedBy || null,
+        entry.status
+    ];
 }
 
 // Applies search, status, type and Manila-date filters to the normalized transaction records.
 function filteredTransactions(rows) {
     const { query, type, status, range } = historyValues(transactionFilters);
     const today = localDate();
-    const inRange = date => {
+    const inRange = (date) => {
         if (range === 'today') return date === today;
         if (range === 'month') return date.slice(0, 7) === today.slice(0, 7);
         if (range === 'week') {
-            const start = new Date(Date.parse(today + 'T00:00:00Z') - 6 * 86400000).toISOString().slice(0, 10);
+            const start = new Date(Date.parse(today + 'T00:00:00Z') - 6 * 86400000)
+                .toISOString()
+                .slice(0, 10);
             return date >= start && date <= today;
         }
         return true;
     };
     const search = query.toLowerCase();
-    return rows.filter(entry => (!type || entry.type === type) && (!status || entry.status === status) &&
-        inRange(entry.date) &&
-        transactionHistoryValues(entry).some(value => String(value ?? '').toLowerCase().includes(search)));
+    return rows.filter(
+        (entry) =>
+            (!type || entry.type === type) &&
+            (!status || entry.status === status) &&
+            inRange(entry.date) &&
+            transactionHistoryValues(entry).some((value) =>
+                String(value ?? '')
+                    .toLowerCase()
+                    .includes(search)
+            )
+    );
 }
 
 // Refreshes transaction metrics, filtered rows, receipt actions and export availability together.
 function renderTransactionHistory() {
     const rows = transactionHistoryRows();
-    for (const key of ['type', 'status']) setHistoryChoices(transactionFilters.elements[key], rows.map(entry => entry[key]));
+    for (const key of ['type', 'status'])
+        setHistoryChoices(
+            transactionFilters.elements[key],
+            rows.map((entry) => entry[key])
+        );
     const today = localDate();
-    const paidToday = rows.filter(entry => entry.date === today && entry.total !== null);
-    setHistoryMetrics('transactions', [rows.length, paidToday.filter(entry => entry.type === 'Product Sale').length,
-        rows.filter(entry => entry.total === null).length, pesos(paidToday.reduce((sum, row) => sum + row.total, 0))]);
+    const paidToday = rows.filter((entry) => entry.date === today && entry.total !== null);
+    setHistoryMetrics('transactions', [
+        rows.length,
+        paidToday.filter((entry) => entry.type === 'Product Sale').length,
+        rows.filter((entry) => entry.total === null).length,
+        pesos(paidToday.reduce((sum, row) => sum + row.total, 0))
+    ]);
     const matching = filteredTransactions(rows);
     retail('#export-transactions-csv').disabled = matching.length === 0;
     retail('#export-transactions-pdf').disabled = matching.length === 0;
-    transactionPage = renderHistoryList('transactions', matching, transactionPage, entry => {
-        const values = transactionHistoryValues(entry);
-        const attached = saleReceiptIds.has(entry.ref);
-        const button = retailButton(attached ? 'Receipt' : 'View', () => {
-            if (attached) downloadSaleReceipt(entry.ref, button);
-            else showHistoryDetails(entry.total === null ? 'Appointment Details' : 'Transaction Details',
-                historyColumns('transactions').slice(0, -1), values,
-                entry.ref && entry.total !== null ? entry.ref.replace(/^#/, '') + '-details.pdf' : null);
-        }, 'filter');
-        values[2] = historyBadge(entry.type, 'type');
-        values[8] = historyStatus(entry.status);
-        return [...values, button];
-    }, next => { transactionPage = next; renderTransactionHistory(); });
+    transactionPage = renderHistoryList(
+        'transactions',
+        matching,
+        transactionPage,
+        (entry) => {
+            const values = transactionHistoryValues(entry);
+            const attached = saleReceiptIds.has(entry.ref);
+            const button = retailButton(
+                attached ? 'Receipt' : 'View',
+                () => {
+                    if (attached) downloadSaleReceipt(entry.ref, button);
+                    else
+                        showHistoryDetails(
+                            entry.total === null ? 'Appointment Details' : 'Transaction Details',
+                            historyColumns('transactions').slice(0, -1),
+                            values,
+                            entry.ref && entry.total !== null
+                                ? entry.ref.replace(/^#/, '') + '-details.pdf'
+                                : null
+                        );
+                },
+                'filter'
+            );
+            values[2] = historyBadge(entry.type, 'type');
+            values[8] = historyStatus(entry.status);
+            return [...values, button];
+        },
+        (next) => {
+            transactionPage = next;
+            renderTransactionHistory();
+        }
+    );
 }
 
 // Formats the date and role of one audit event for the table, details and CSV output.
 function auditHistoryValues(entry) {
-    return [historyTime.format(new Date(entry.timestamp)), entry.account, historyRoles[entry.role] ?? entry.role,
-        entry.area, entry.event, entry.activity, entry.status];
+    return [
+        historyTime.format(new Date(entry.timestamp)),
+        entry.account,
+        historyRoles[entry.role] ?? entry.role,
+        entry.area,
+        entry.event,
+        entry.activity,
+        entry.status
+    ];
 }
 
 // Loads one server-filtered audit page and discards earlier responses if a newer filter request has already started.
@@ -208,18 +325,51 @@ async function loadAuditLog(page = 1) {
         const log = await shopRequest('audit_read', { ...historyValues(auditFilters), page });
         if (request !== auditRequest) return;
         for (const key of ['role', 'area', 'event']) {
-            const choices = key === 'event' ? log.facets[key].filter(event => event !== 'Changed maintenance') : log.facets[key];
-            setHistoryChoices(auditFilters.elements[key], choices, key === 'role' ? historyRoles : {});
+            const choices =
+                key === 'event'
+                    ? log.facets[key].filter((event) => event !== 'Changed maintenance')
+                    : log.facets[key];
+            setHistoryChoices(
+                auditFilters.elements[key],
+                choices,
+                key === 'role' ? historyRoles : {}
+            );
         }
-        setHistoryMetrics('audit', [log.summary.today, log.summary.logins, log.summary.critical, log.summary.admins]);
-        renderHistoryRows('audit', log.entries.map(entry => {
-            const values = auditHistoryValues(entry);
-            const button = retailButton('View', () => showHistoryDetails('Audit Log Details', historyColumns('audit').slice(0, -1), auditHistoryValues(entry)), 'filter');
-            values[2] = historyBadge(values[2], '');
-            values[6] = historyStatus(entry.status);
-            return [...values, button];
-        }), 'No matching audit activity.');
-        renderHistoryPages('audit', log.page, log.pages, log.total, log.start, log.end, loadAuditLog);
+        setHistoryMetrics('audit', [
+            log.summary.today,
+            log.summary.logins,
+            log.summary.critical,
+            log.summary.admins
+        ]);
+        renderHistoryRows(
+            'audit',
+            log.entries.map((entry) => {
+                const values = auditHistoryValues(entry);
+                const button = retailButton(
+                    'View',
+                    () =>
+                        showHistoryDetails(
+                            'Audit Log Details',
+                            historyColumns('audit').slice(0, -1),
+                            auditHistoryValues(entry)
+                        ),
+                    'filter'
+                );
+                values[2] = historyBadge(values[2], '');
+                values[6] = historyStatus(entry.status);
+                return [...values, button];
+            }),
+            'No matching audit activity.'
+        );
+        renderHistoryPages(
+            'audit',
+            log.page,
+            log.pages,
+            log.total,
+            log.start,
+            log.end,
+            loadAuditLog
+        );
         retail('#export-audit').disabled = log.total === 0;
         auditMessage.textContent = '';
     } catch (error) {
@@ -228,12 +378,21 @@ async function loadAuditLog(page = 1) {
 }
 
 // Returns to page one before rerendering Transaction History after a filter changes.
-function applyTransactionFilters() { transactionPage = 1; renderTransactionHistory(); }
-transactionFilters.addEventListener('submit', event => { event.preventDefault(); applyTransactionFilters(); });
+function applyTransactionFilters() {
+    transactionPage = 1;
+    renderTransactionHistory();
+}
+transactionFilters.addEventListener('submit', (event) => {
+    event.preventDefault();
+    applyTransactionFilters();
+});
 transactionFilters.addEventListener('input', applyTransactionFilters);
 transactionFilters.addEventListener('reset', () => setTimeout(applyTransactionFilters, 0));
-auditFilters.addEventListener('submit', event => { event.preventDefault(); loadAuditLog(); });
-auditFilters.addEventListener('input', event => {
+auditFilters.addEventListener('submit', (event) => {
+    event.preventDefault();
+    loadAuditLog();
+});
+auditFilters.addEventListener('input', (event) => {
     clearTimeout(auditSearchTimer);
     if (event.target.type === 'search') {
         auditRequest++;
@@ -249,26 +408,216 @@ retail('#export-audit').addEventListener('click', async () => {
     const button = retail('#export-audit');
     button.disabled = true;
     try {
-        const log = await shopRequest('audit_read', { ...historyValues(auditFilters), export: '1' });
-        csvHistory('rems-audit-' + localDate() + '.csv', historyColumns('audit').slice(0, -1), log.entries.map(auditHistoryValues));
+        const log = await shopRequest('audit_read', {
+            ...historyValues(auditFilters),
+            export: '1'
+        });
+        csvHistory(
+            'rems-audit-' + localDate() + '.csv',
+            historyColumns('audit').slice(0, -1),
+            log.entries.map(auditHistoryValues)
+        );
     } catch (error) {
         auditMessage.textContent = error.message;
-    } finally { button.disabled = false; }
+    } finally {
+        button.disabled = false;
+    }
 });
 retail('#export-transactions-csv').addEventListener('click', () => {
-    csvHistory('rems-transactions-' + localDate() + '.csv', historyColumns('transactions').slice(0, -1),
-        filteredTransactions(transactionHistoryRows()).map(transactionHistoryValues));
+    csvHistory(
+        'rems-transactions-' + localDate() + '.csv',
+        historyColumns('transactions').slice(0, -1),
+        filteredTransactions(transactionHistoryRows()).map(transactionHistoryValues)
+    );
 });
 retail('#export-transactions-pdf').addEventListener('click', () => {
     const columns = historyColumns('transactions').slice(0, -1);
-    const details = filteredTransactions(transactionHistoryRows()).map(entry =>
-        transactionHistoryValues(entry).map((value, index) => columns[index] + ': ' + (value ?? '—')).join('\n'));
-    downloadReceiptPdf('Transaction History', details.join('\n\n'), 'rems-transactions-' + localDate() + '.pdf');
+    const details = filteredTransactions(transactionHistoryRows()).map((entry) =>
+        transactionHistoryValues(entry)
+            .map((value, index) => columns[index] + ': ' + (value ?? '—'))
+            .join('\n')
+    );
+    downloadReceiptPdf(
+        'Transaction History',
+        details.join('\n\n'),
+        'rems-transactions-' + localDate() + '.pdf'
+    );
 });
-document.addEventListener('rems:section', event => {
+document.addEventListener('rems:section', (event) => {
     if (event.detail === 'Audit Logs') loadAuditLog();
     if (event.detail === 'Transaction History') renderTransactionHistory();
 });
 document.addEventListener('rems:shop-updated', () => {
     if (admin.dataset.page === 'Transaction History') renderTransactionHistory();
 });
+
+// REMS - consolidated read-only service payment ledger for Admin.
+(() => {
+    const account = document.querySelector('#admin');
+    const section = document.getElementById('admin-transactions');
+
+    if (!account || account.dataset.role !== 'admin' || !section) return;
+
+    function node(tag, text, cls) {
+        const element = document.createElement(tag);
+        if (text !== undefined) element.textContent = text;
+        if (cls) element.className = cls;
+        return element;
+    }
+
+    const ledger = node('details', undefined, 'staff-accounts rems-admin-service-ledger');
+    const title = node('summary', 'Service Payment History (Test)');
+    const toolbar = node('div', undefined, 'staff-accounts-heading');
+    const metrics = node('div', undefined, 'stats history-metrics');
+    const status = node('p', '', 'retail-message');
+    status.setAttribute('role', 'status');
+
+    const refresh = node('button', 'Refresh', 'filter');
+    refresh.type = 'button';
+
+    toolbar.append(
+        node('p', 'Grooming and Pet Hotel payments in your workspace. No real money collected.'),
+        refresh
+    );
+
+    const wrap = node('div', undefined, 'inventory-table');
+    wrap.style.maxHeight = '360px';
+    wrap.style.overflow = 'auto';
+
+    const table = node('table');
+    const head = node('thead');
+    const body = node('tbody');
+
+    table.append(head, body);
+    wrap.append(table);
+
+    const pages = node('div', undefined, 'history-filter-actions');
+    const previous = node('button', 'Previous', 'filter');
+    const count = node('span', '');
+    const next = node('button', 'Next', 'filter');
+
+    previous.type = next.type = 'button';
+    pages.append(previous, count, next);
+
+    ledger.append(title, toolbar, metrics, status, wrap, pages);
+
+    const heading = section.querySelector('.operation-heading');
+
+    if (heading) heading.after(ledger);
+    else section.prepend(ledger);
+
+    let result = null;
+    let page = 1;
+    let busy = false;
+    const size = 12;
+
+    function render() {
+        head.replaceChildren();
+        body.replaceChildren();
+        metrics.replaceChildren();
+
+        if (!result) return;
+
+        for (const [label, value] of result.summary || []) {
+            const card = node('div', undefined, 'stat');
+            const text = node('div');
+            text.append(node('small', String(label)), node('strong', String(value)));
+            card.append(text);
+            metrics.append(card);
+        }
+
+        const headingRow = node('tr');
+
+        for (const column of result.columns) {
+            const th = node('th', column);
+            th.scope = 'col';
+            headingRow.append(th);
+        }
+
+        head.append(headingRow);
+
+        const rows = result.rows || [];
+        const pagesTotal = Math.max(1, Math.ceil(rows.length / size));
+
+        page = Math.min(page, pagesTotal);
+
+        for (const row of rows.slice((page - 1) * size, page * size)) {
+            const tr = node('tr');
+
+            for (const value of row) {
+                tr.append(node('td', String(value ?? '')));
+            }
+
+            body.append(tr);
+        }
+
+        if (!rows.length) {
+            const tr = node('tr');
+            const td = node('td', 'No recorded test service payments.');
+            td.colSpan = result.columns.length;
+            tr.append(td);
+            body.append(tr);
+        }
+
+        count.textContent = 'Page ' + page + ' of ' + pagesTotal;
+        previous.disabled = page <= 1;
+        next.disabled = page >= pagesTotal;
+    }
+
+    async function load() {
+        if (busy) return;
+        busy = true;
+        refresh.disabled = true;
+        status.textContent = 'Loading service payments...';
+
+        try {
+            const response = await fetch(location.pathname, {
+                method: 'POST',
+                credentials: 'same-origin',
+                cache: 'no-store',
+                body: new URLSearchParams({
+                    action: 'staff_service_payment_history',
+                    csrf: account.dataset.csrf
+                })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || 'Unable to load service payments.');
+            }
+
+            result = data;
+            page = 1;
+            render();
+            status.textContent = '';
+        } catch (error) {
+            result = null;
+            head.replaceChildren();
+            body.replaceChildren();
+            metrics.replaceChildren();
+            count.textContent = '';
+            previous.disabled = next.disabled = true;
+            status.textContent = error.message;
+        } finally {
+            busy = false;
+            refresh.disabled = false;
+        }
+    }
+
+    ledger.addEventListener('toggle', () => {
+        if (ledger.open) load();
+    });
+
+    refresh.addEventListener('click', load);
+
+    previous.addEventListener('click', () => {
+        page--;
+        render();
+    });
+
+    next.addEventListener('click', () => {
+        page++;
+        render();
+    });
+})();

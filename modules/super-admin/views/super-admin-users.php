@@ -54,9 +54,9 @@ try {
 
             <?php
                 $activeAdmin = ($administrator['active'] ?? true) === true;
-                $adminName = trim(implode(' ', array_filter([
-                    $administrator['firstName'] ?? '', $administrator['middleName'] ?? '', $administrator['lastName'] ?? ''
-                ])));
+            $adminName = trim(implode(' ', array_filter([
+                $administrator['firstName'] ?? '', $administrator['middleName'] ?? '', $administrator['lastName'] ?? ''
+            ])));
             ?>
             <div class="staff-account-row">
                 <div>

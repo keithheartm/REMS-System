@@ -4,7 +4,7 @@ declare(strict_types=1);
 function remsGroomingCatalog(): array
 {
     return [
-        'version' => 'development-1',
+        'version' => 'development-3-sizes',
         'approved' => false,
         'downPaymentPercent' => 50,
 
@@ -13,19 +13,17 @@ function remsGroomingCatalog(): array
                 'species' => 'Dog',
                 'pricing' => 'size',
                 'rates' => [
-                    'Extra Small' => 70000,
                     'Small' => 70000,
                     'Medium' => 90000,
                     'Large' => 110000,
-                    'Extra Large' => 140000,
                 ],
             ],
 
             'Bath & Blow-Dry' => [
                 'species' => 'Dog',
                 'pricing' => 'size',
+                'maxWeightKg' => 40,
                 'rates' => [
-                    'Extra Small' => 35000,
                     'Small' => 35000,
                     'Medium' => 55000,
                     'Large' => 75000,
@@ -35,8 +33,8 @@ function remsGroomingCatalog(): array
             'Dematting' => [
                 'species' => 'Dog',
                 'pricing' => 'size',
+                'maxWeightKg' => 40,
                 'rates' => [
-                    'Extra Small' => 60000,
                     'Small' => 60000,
                     'Medium' => 80000,
                     'Large' => 100000,
@@ -45,20 +43,23 @@ function remsGroomingCatalog(): array
 
             'Cat Full Grooming' => [
                 'species' => 'Cat',
-                'pricing' => 'weight',
-                'bands' => [
-                    ['min' => 0.01, 'max' => 6, 'price' => 90000, 'exclusiveMax' => true],
-                    ['min' => 6, 'max' => 10, 'price' => 110000],
+                'pricing' => 'size',
+                'maxWeightKg' => 10,
+                'rates' => [
+                    'Small' => 90000,
+                    'Medium' => 90000,
+                    'Large' => 110000,
                 ],
             ],
 
             'Medicated Bath & Blow-Dry' => [
                 'species' => 'Dog',
-                'pricing' => 'weight',
-                'bands' => [
-                    ['min' => 0.01, 'max' => 10, 'price' => 30000],
-                    ['min' => 10.01, 'max' => 20, 'price' => 50000],
-                    ['min' => 20.01, 'max' => 30, 'price' => 70000],
+                'pricing' => 'size',
+                'maxWeightKg' => 30,
+                'rates' => [
+                    'Small' => 30000,
+                    'Medium' => 50000,
+                    'Large' => 70000,
                 ],
             ],
         ],
@@ -78,6 +79,11 @@ function remsGroomingPrice(
     }
 
     if ($entry['pricing'] === 'size') {
+        $weight = $pet['weightKg'] ?? null;
+        if (!is_numeric($weight) || !is_finite((float)$weight) ||
+            (float)$weight <= 0 || (float)$weight > ($entry['maxWeightKg'] ?? 150)) {
+            return null;
+        }
         return $entry['rates'][$pet['size'] ?? ''] ?? null;
     }
 

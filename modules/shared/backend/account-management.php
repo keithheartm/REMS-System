@@ -5,8 +5,8 @@ declare(strict_types=1);
 function remsAdminProfileInput(): array
 {
     $profile = [];
-    foreach (['first_name'=>'firstName','middle_name'=>'middleName','last_name'=>'lastName',
-        'email'=>'email','contact_number'=>'contactNumber'] as $field => $key) {
+    foreach (['first_name' => 'firstName', 'middle_name' => 'middleName', 'last_name' => 'lastName',
+        'email' => 'email', 'contact_number' => 'contactNumber'] as $field => $key) {
         $value = $_POST[$field] ?? '';
         if (!is_string($value)) authResponse(422, 'Enter valid personal information.');
         $profile[$key] = trim($value);
@@ -75,7 +75,7 @@ function remsHandleSuperAdminAccountChange(string $action): never
     $active = null;
     if ($action !== 'edit_admin_profile') {
         $value = $_POST['active'] ?? '';
-        if (!in_array($value, ['0','1'], true)) authResponse(422, 'Choose an account status.');
+        if (!in_array($value, ['0', '1'], true)) authResponse(422, 'Choose an account status.');
         $active = $value === '1';
     }
 
@@ -83,7 +83,7 @@ function remsHandleSuperAdminAccountChange(string $action): never
         $result = withShopData(true, static function (array &$data) use ($actor, $username, $active): array {
             $key = strtolower($username);
             $row = $data['customerAccounts'][$key] ?? null;
-            if (!is_array($row)) return ['found'=>false];
+            if (!is_array($row)) return ['found' => false];
             if (($row['active'] ?? true) !== $active) {
                 $row['active'] = $active;
                 $row['statusVersion'] = bin2hex(random_bytes(16));
@@ -91,7 +91,7 @@ function remsHandleSuperAdminAccountChange(string $action): never
                 recordShopAudit($data, $actor, 'User Management', ($active ? 'Activated ' : 'Deactivated ') . 'customer ' . $username . '.');
                 $data['revision']++;
             }
-            return ['found'=>true];
+            return ['found' => true];
         });
         if (!$result['found']) authResponse(404, 'Customer account not found.');
         authResponse(200, $active ? 'Customer account activated.' : 'Customer account deactivated.');
@@ -101,7 +101,7 @@ function remsHandleSuperAdminAccountChange(string $action): never
     if ($database === null) authResponse(503, 'Start REMS with its MySQL connection.');
     $changed = withDatabaseState($database, 'admin', true, 'fileAdminCredentials',
         static function (?array &$admin) use ($username, $action, $active, $profile): array {
-            if ($admin === null) return ['found'=>false,'changed'=>false];
+            if ($admin === null) return ['found' => false, 'changed' => false];
             $change = static function (array &$row) use ($action, $active, $profile): bool {
                 if ($action === 'edit_admin_profile') {
                     $row = array_replace($row, $profile);
@@ -114,14 +114,14 @@ function remsHandleSuperAdminAccountChange(string $action): never
                 return true;
             };
             if (strcasecmp($admin['username'], $username) === 0)
-                return ['found'=>true,'changed'=>$change($admin)];
+                return ['found' => true, 'changed' => $change($admin)];
             foreach ($admin['additional'] ?? [] as $index => $row) {
                 if (strcasecmp($row['username'], $username) !== 0) continue;
                 $changed = $change($row);
                 $admin['additional'][$index] = $row;
-                return ['found'=>true,'changed'=>$changed];
+                return ['found' => true, 'changed' => $changed];
             }
-            return ['found'=>false,'changed'=>false];
+            return ['found' => false, 'changed' => false];
         });
     if (!$changed['found']) authResponse(404, 'Administrator account not found.');
     if ($changed['changed']) {

@@ -362,8 +362,7 @@ function handleAdditionalAdminRequest(): never
             }
 
             foreach (
-                array_merge([$admin], $admin['additional'] ?? [])
-                as $existing
+                array_merge([$admin], $admin['additional'] ?? []) as $existing
             ) {
                 if (strcasecmp($existing['username'], $username) === 0) {
                     return false;
@@ -417,8 +416,7 @@ function authResponse(
     int $status,
     string $message = '',
     array $data = []
-): never
-{
+): never {
     http_response_code($status);
 
     header('Content-Type: application/json; charset=utf-8');
@@ -455,8 +453,7 @@ function auditAuthentication(
     array $account,
     string $activity,
     string $status = 'Success'
-): void
-{
+): void {
     try {
         withShopData(
             true,
@@ -504,7 +501,7 @@ function handleAdminRequest(): void
         if ((isset($_SESSION['admin']) || isset($_SESSION['staff']) || isset($_SESSION['customer'])) && currentAccount() === null) {
             authResponse(403, 'Account inactive or session expired. Sign in again.');
         }
-        if (in_array($action, ['set_admin_status','edit_admin_profile','set_customer_status'], true)) {
+        if (in_array($action, ['set_admin_status', 'edit_admin_profile', 'set_customer_status'], true)) {
             remsHandleSuperAdminAccountChange($action);
         }
         if ($action === 'set_maintenance') {
@@ -583,7 +580,7 @@ function handleAdminRequest(): void
 
         try {
             if ($action === 'customer_signup_otp') {
-                authResponse(410, 'Registration verification codes are no longer required.');
+                remsSendSignupOtp();
             }
 
             if ($action === 'customer_signup') {
@@ -611,7 +608,8 @@ function handleAdminRequest(): void
     if (in_array($action, [
         'cashier_test_payment_list',
         'cashier_test_payment_proof',
-        'cashier_test_payment_decide'
+        'cashier_test_payment_decide',
+        'cashier_test_balance_collect'
     ], true)) {
         try {
             require_once __DIR__ . '/cashier-payment.php';
@@ -626,7 +624,8 @@ function handleAdminRequest(): void
     if (in_array($action, [
         'booking_test_read',
         'booking_test_cage_status',
-        'booking_test_stay_status'
+        'booking_test_stay_status',
+        'booking_test_close_reservation'
     ], true)) {
         try {
             require_once __DIR__ . '/booking-staff.php';

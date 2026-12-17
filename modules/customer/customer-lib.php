@@ -255,7 +255,7 @@ function customerPortal(array $data, string $username, bool $includePetPhotos = 
 
         'days' => $days,
         'hotelCapacity' => $hotelCapacity,
-        'hotelTestRates' => ['Extra Small'=>25000,'Small'=>30000,'Medium'=>40000,'Large'=>50000],
+        'hotelTestRates' => ['Small' => 30000, 'Medium' => 40000, 'Large' => 50000],
         'groomingCatalog' => remsGroomingCatalog(),
         'groomingReservations' => remsCustomerGroomingReservations($data,$username),
         'hotelDays' => $hotelDays,
@@ -268,9 +268,11 @@ function customerPortal(array $data, string $username, bool $includePetPhotos = 
                 'species' => $row[2],
                 'breed' => $row[3] ?? '',
                 'marking' => $row[6] ?? '',
-                'size' => $data['customerAccounts'][strtolower($username)]['petSizes'][strtolower($row[0])] ?? '',
+                'size' => match ($data['customerAccounts'][strtolower($username)]['petSizes'][strtolower($row[0])] ?? '') {
+                    'Extra Small' => 'Small', 'Extra Large' => 'Large', default => $data['customerAccounts'][strtolower($username)]['petSizes'][strtolower($row[0])] ?? ''
+                },
                 'weightKg' => $data['customerAccounts'][strtolower($username)]['petWeights'][strtolower($row[0])] ?? null,
-                ...array_intersect_key($data['customerAccounts'][strtolower($username)]['petDetails'][strtolower($row[0])] ?? [], array_flip(['gender','birthday','estimatedAgeMonths','ageReferenceDate'])),
+                ...array_intersect_key($data['customerAccounts'][strtolower($username)]['petDetails'][strtolower($row[0])] ?? [], array_flip(['gender', 'birthday', 'estimatedAgeMonths', 'ageReferenceDate'])),
                 'photo' => $includePetPhotos ? ($row[5] ?? '') : '',
             ],
             array_values(array_filter(
@@ -406,10 +408,17 @@ function remsValidateSignupOtp(string $username, string $email): void
         !password_verify($code, $otp['hash'])) {
         authResponse(422, 'Incorrect verification code.');
     }
+    // Consume a successful code before creating any account. It cannot be replayed.
+    unset($_SESSION['remsSignupOtp']);
 }
 
+// REMS_SIGNUP_EMAIL_VERIFICATION_V2
 function handleCustomerSignup(): never
 {
+    if (isset($_SESSION['customer']) || isset($_SESSION['super_admin']) ||
+        isset($_SESSION['admin']) || isset($_SESSION['staff'])) {
+        authResponse(403, 'Sign out before creating an account.');
+    }
     $username = $_POST['username'] ?? '';
     $password = $_POST['password'] ?? '';
 
@@ -493,6 +502,9 @@ function handleCustomerSignup(): never
         authResponse(409, 'That username is already used.');
     }
 
+    // Required on the server even if a client bypasses the registration form.
+    remsValidateSignupOtp($username, $email);
+
     $account = withShopData(
         true,
         static function (array &$data) use ($key, $username, $password, $name, $email, $firstName, $middleName, $lastName, $phone, $address): array {
@@ -512,8 +524,8 @@ function handleCustomerSignup(): never
                 'username' => $username,
                 'name' => trim($name),
                 'email' => trim($email),
-                'emailVerified' => false,
-                'emailVerifiedAt' => null,
+                'emailVerified' => true,
+                'emailVerifiedAt' => gmdate('c'),
                 'agreements' => [
                     'ownership' => true,
                     'privacy' => true,
@@ -573,13 +585,13 @@ function registerCustomerPet(array &$data, string $username, ?array &$mail = nul
 
     $input['weightKg'] = round((float) $weight, 2);
 
-    $limits = ['Dog'=>[5,10,25,40], 'Cat'=>[2,4,6,8], 'Bird'=>[0.05,0.1,0.5,1], 'Rabbit'=>[1,2,4,6]];
+    $limits = ['Dog' => [10, 25], 'Cat' => [4, 6], 'Bird' => [0.1, 0.5], 'Rabbit' => [2, 4]];
     $species = $input['species'] ?? '';
     if (!is_string($species) || !isset($limits[$species])) authResponse(422, 'Choose a valid species.');
     $rank = count(array_filter($limits[$species], static fn($limit) => $input['weightKg'] > $limit));
-    $input['size'] = ['Extra Small','Small','Medium','Large','Extra Large'][$rank];
+    $input['size'] = ['Small', 'Medium', 'Large'][$rank];
     $gender = $input['gender'] ?? '';
-    if (!in_array($gender, ['Male','Female'], true)) authResponse(422, 'Choose a valid gender.');
+    if (!in_array($gender, ['Male', 'Female'], true)) authResponse(422, 'Choose a valid gender.');
     $birthday = $input['birthday'] ?? null;
     $estimated = $input['estimatedAgeMonths'] ?? null;
     $today = manilaNow()->format('Y-m-d');
@@ -589,7 +601,7 @@ function registerCustomerPet(array &$data, string $username, ?array &$mail = nul
     } elseif (!is_int($estimated) || $estimated < 0 || $estimated > 1200) {
         authResponse(422, 'Enter an estimated age in whole months.');
     }
-    $details = ['gender'=>$gender, 'birthday'=>$birthday, 'estimatedAgeMonths'=>$estimated, 'ageReferenceDate'=>$birthday === null ? $today : null];
+    $details = ['gender' => $gender, 'birthday' => $birthday, 'estimatedAgeMonths' => $estimated, 'ageReferenceDate' => $birthday === null ? $today : null];
 
     foreach (['name', 'breed', 'marking'] as $field) {
         $value = $input[$field] ?? '';
@@ -611,7 +623,10 @@ function registerCustomerPet(array &$data, string $username, ?array &$mail = nul
         if (!is_string($editName) || $editName === '') authResponse(422, 'Choose a valid pet.');
         $owner = customerIdentity($data, $username)[0];
         foreach ($data['shop']['records']['Pets'] as $i => $row) {
-            if ($row[1] === $owner && $row[0] === $editName) { $editIndex = $i; break; }
+            if ($row[1] === $owner && $row[0] === $editName) {
+                $editIndex = $i;
+                break;
+            }
         }
         if ($editIndex === null) authResponse(404, 'Pet not found in your account.');
         if ($input['name'] !== $editName) authResponse(422, 'Pet names cannot be changed online. Contact the shop.');
@@ -622,20 +637,20 @@ function registerCustomerPet(array &$data, string $username, ?array &$mail = nul
     }
     $keepPhoto = $editIndex !== null && ($input['photo'] ?? '') === '' && $photo !== '';
     if (!$keepPhoto) {
-    if (!is_string($photo) || strlen($photo) > 450_000 ||
-        !preg_match('/\Adata:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+\/]+=*)\z/', $photo, $parts)) {
-        authResponse(422, 'Choose a valid picture of your pet.');
-    }
+        if (!is_string($photo) || strlen($photo) > 450_000 ||
+            !preg_match('/\Adata:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+\/]+=*)\z/', $photo, $parts)) {
+            authResponse(422, 'Choose a valid picture of your pet.');
+        }
 
-    $bytes = base64_decode($parts[2], true);
+        $bytes = base64_decode($parts[2], true);
 
-    $image = $bytes === false || $bytes === ''
-        ? false
-        : @getimagesizefromstring($bytes);
+        $image = $bytes === false || $bytes === ''
+            ? false
+            : @getimagesizefromstring($bytes);
 
-    if ($image === false || $image['mime'] !== $parts[1] || max($image[0], $image[1]) > 480) {
-        authResponse(422, 'Choose a valid picture of your pet.');
-    }
+        if ($image === false || $image['mime'] !== $parts[1] || max($image[0], $image[1]) > 480) {
+            authResponse(422, 'Choose a valid picture of your pet.');
+        }
 
     }
     $owner = customerIdentity($data, $username)[0];
@@ -682,7 +697,7 @@ function registerCustomerPet(array &$data, string $username, ?array &$mail = nul
 
         $data['customerAccounts'][strtolower($username)]['petSizes'][strtolower($pet[0])] = $input['size'];
         $data['customerAccounts'][strtolower($username)]['petWeights'][strtolower($pet[0])] = $input['weightKg'];
-    $data['customerAccounts'][strtolower($username)]['petDetails'][strtolower($pet[0])] = $details;
+        $data['customerAccounts'][strtolower($username)]['petDetails'][strtolower($pet[0])] = $details;
         $data['revision']++;
         $mail = remsPetRegistrationMail($ownerEmail, $pet[0], [
             'owner' => $owner,
@@ -732,7 +747,10 @@ function remsVerifyExistingPetEmail(array &$data, string $username): string
     $owner = customerIdentity($data, $username)[0];
     $found = false;
     foreach ($data['shop']['records']['Pets'] ?? [] as $row) {
-        if (($row[1] ?? null) === $owner && ($row[0] ?? null) === $pet) { $found = true; break; }
+        if (($row[1] ?? null) === $owner && ($row[0] ?? null) === $pet) {
+            $found = true;
+            break;
+        }
     }
     if (!$found) authResponse(404, 'Pet not found in your account.');
     $account = &$data['customerAccounts'][strtolower($username)];
@@ -904,7 +922,7 @@ function bookCustomerAppointment(array &$data, string $username, ?array &$mail =
     if ($email === null) {
         $message .= "\n\nYour account email is not verified. Contact the shop for help.";
     }
-    return $message; 
+    return $message;
 }
 
 // Customer order
@@ -1062,7 +1080,7 @@ function remsUpdateCustomerProfile(): never
 
     $operation = $_POST['operation'] ?? 'profile';
     if (!is_string($operation)) authResponse(422, 'Invalid account operation.');
-    if (in_array($operation, ['recovery_request','recovery_confirm'], true)) {
+    if (in_array($operation, ['recovery_request', 'recovery_confirm'], true)) {
         remsHandleCustomerRecovery($operation);
     }
     $account = currentAccount();
@@ -1146,7 +1164,7 @@ function remsUpdateCustomerProfile(): never
 
             $data['customerAccounts'][$key]['updatedAt'] = gmdate('c');
             remsSyncCustomerContact($data, $username, $profile);
-            recordShopAudit($data, ['username'=>$username,'role'=>'customer'], 'Customer account', 'Customer updated personal information.');
+            recordShopAudit($data, ['username' => $username, 'role' => 'customer'], 'Customer account', 'Customer updated personal information.');
 
             $data['revision']++;
 
@@ -1203,11 +1221,11 @@ function handleCustomerPortal(string $action): never
         $account = currentAccount();
         if (!$account || $account['role'] !== 'customer') authResponse(403, 'Sign in as a customer.');
         // Local development only; never accept money through this endpoint.
-        if (!in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1','::1'], true) || !in_array($_SERVER['HTTP_HOST'] ?? '', ['127.0.0.1:8081','localhost:8081'], true)) authResponse(403, 'Local testing only.');
+        if (!in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true) || !in_array($_SERVER['HTTP_HOST'] ?? '', ['127.0.0.1:8081', 'localhost:8081'], true)) authResponse(403, 'Local testing only.');
         $input = shopInput('quotation', 7100000);
         $input['developmentTest'] = true;
         $input['paymentMethod'] ??= 'cash';
-        $result = withShopData(true, static function(array &$data) use ($account,$input): array {
+        $result = withShopData(true, static function (array &$data) use ($account,$input): array {
             requireModuleOnline($data, 'booking');
             remsExpireGroomingReservations($data);
             if (($input['operation'] ?? '') === 'cancel') {
@@ -1215,17 +1233,11 @@ function handleCustomerPortal(string $action): never
                 if (!is_string($reason) || trim($reason) === '' || strlen($reason) > 500) authResponse(422, 'Enter a cancellation reason (maximum 500 bytes).');
                 foreach ($data['groomingReservations'] ?? [] as $index => $candidate) {
                     if (($candidate['id'] ?? '') !== ($input['reference'] ?? null) || ($candidate['username'] ?? '') !== strtolower($account['username'])) continue;
-                    if (($candidate['developmentTest'] ?? false) !== true || !in_array($candidate['status'], ['Awaiting Payment','Pending Payment Verification','Payment Rejected','Test Confirmed'], true)) authResponse(409, 'This reservation cannot be cancelled here.');
-                    $now = manilaNow();
-                    $start = new DateTimeImmutable($candidate['date'].' '.$candidate['time'], $now->getTimezone());
-                    if ($candidate['status'] === 'Test Confirmed' && $start < $now->modify('+24 hours')) authResponse(409, 'Confirmed appointments require 24 hours notice.');
-                    if ($start <= $now) authResponse(409, 'Appointment has already started.');
-                    $candidate['status'] = 'Cancelled';
-                    $candidate['cancellationReason'] = trim($reason);
-                    $candidate['history'][] = ['action'=>'Customer cancelled','actor'=>strtolower($account['username']),'date'=>$now->format(DATE_ATOM)];
+                    if (($candidate['developmentTest'] ?? false) !== true || !in_array($candidate['status'], ['Awaiting Payment', 'Pending Payment Verification', 'Payment Rejected', 'Test Confirmed'], true)) authResponse(409, 'This reservation cannot be cancelled here.');
+                    $candidate = remsApplyTestCancellation($candidate, $reason, manilaNow(), strtolower($account['username']), 'customer');
                     $data['groomingReservations'][$index] = $candidate;
                     $data['revision']++;
-                    return ['reference'=>$candidate['id'], 'portal'=>customerPortal($data,$account['username'],true)];
+                    return ['reference' => $candidate['id'], 'portal' => customerPortal($data,$account['username'],true)];
                 }
                 authResponse(404, 'Reservation not found.');
             }
@@ -1234,7 +1246,7 @@ function handleCustomerPortal(string $action): never
             } else {
                 $row = remsCreateGroomingReservation($data, $account['username'], $input);
             }
-            return ['reference'=>$row['id'], 'portal'=>customerPortal($data,$account['username'],true)];
+            return ['reference' => $row['id'], 'portal' => customerPortal($data,$account['username'],true)];
         });
         authResponse(200, '', $result);
     }
@@ -1243,7 +1255,7 @@ function handleCustomerPortal(string $action): never
         if (!$account || $account['role'] !== 'customer') authResponse(403, 'Sign in as a customer.');
         require_once __DIR__ . '/../shared/backend/hotel-quotation.php';
         $input = shopInput('quotation', $action === 'customer_hotel_hold' ? 7100000 : 30000);
-        $result = withShopData($action === 'customer_hotel_hold', static function(array &$data) use ($account, $input, $action): array {
+        $result = withShopData($action === 'customer_hotel_hold', static function (array &$data) use ($account, $input, $action): array {
             if ($action === 'customer_hotel_hold' && ($input['operation'] ?? '') === 'cancel') {
                 // Allow cancellation even while new bookings are paused, to release the customer's active test hold.
                 $row = remsCancelHotelTestHold($data, $account['username'], $input, manilaNow());
@@ -1398,7 +1410,10 @@ function handleCustomerPortal(string $action): never
                     $requested = shopInput('booking', 3000);
                     $existing = null;
                     foreach ($data['shop']['records'][APPOINTMENTS] as $row) {
-                        if (($row[6] ?? '') === $id && !empty($row[7])) { $existing = $row; break; }
+                        if (($row[6] ?? '') === $id && !empty($row[7])) {
+                            $existing = $row;
+                            break;
+                        }
                     }
                     if ($existing === null) authResponse(404, 'Booking not found.');
                     // Derive owner, pet and service from the stored booking, never from staff input.
@@ -1414,27 +1429,30 @@ function handleCustomerPortal(string $action): never
                     $message = bookCustomerAppointment($data, $existing[7], $mail, $input);
                 } else {
                     if (($_POST['status'] ?? '') === 'Reschedule') {
-                    $id = $_POST['id'] ?? '';
-                    $requested = shopInput('booking', 3000);
-                    $existing = null;
-                    foreach ($data['shop']['records'][APPOINTMENTS] as $row) {
-                        if (($row[6] ?? '') === $id && !empty($row[7])) { $existing = $row; break; }
+                        $id = $_POST['id'] ?? '';
+                        $requested = shopInput('booking', 3000);
+                        $existing = null;
+                        foreach ($data['shop']['records'][APPOINTMENTS] as $row) {
+                            if (($row[6] ?? '') === $id && !empty($row[7])) {
+                                $existing = $row;
+                                break;
+                            }
+                        }
+                        if ($existing === null) authResponse(404, 'Booking not found.');
+                        // Derive owner, pet and service from the stored booking, never from staff input.
+                        $input = [
+                            'rescheduleRef' => $id,
+                            'pet' => $existing[0], 'service' => $existing[1],
+                            'date' => $requested['date'] ?? '', 'time' => $requested['time'] ?? '',
+                            'checkoutDate' => $requested['checkoutDate'] ?? '',
+                            'expectedDate' => $requested['expectedDate'] ?? '',
+                            'expectedTime' => $requested['expectedTime'] ?? '',
+                            'expectedCheckout' => $requested['expectedCheckout'] ?? '',
+                        ];
+                        $message = bookCustomerAppointment($data, $existing[7], $mail, $input);
+                    } else {
+                        $message = resolveCustomerBooking($data);
                     }
-                    if ($existing === null) authResponse(404, 'Booking not found.');
-                    // Derive owner, pet and service from the stored booking, never from staff input.
-                    $input = [
-                        'rescheduleRef' => $id,
-                        'pet' => $existing[0], 'service' => $existing[1],
-                        'date' => $requested['date'] ?? '', 'time' => $requested['time'] ?? '',
-                        'checkoutDate' => $requested['checkoutDate'] ?? '',
-                        'expectedDate' => $requested['expectedDate'] ?? '',
-                        'expectedTime' => $requested['expectedTime'] ?? '',
-                        'expectedCheckout' => $requested['expectedCheckout'] ?? '',
-                    ];
-                    $message = bookCustomerAppointment($data, $existing[7], $mail, $input);
-                } else {
-                    $message = resolveCustomerBooking($data);
-                }
                 }
             }
 

@@ -58,7 +58,9 @@ function remsGroomingQuotation(
             'name' => $row[0],
             'species' => $row[2],
             'breed' => $row[3] ?? '',
-            'size' => $account['petSizes'][$key] ?? '',
+            'size' => match ($account['petSizes'][$key] ?? '') {
+                'Extra Small' => 'Small', 'Extra Large' => 'Large', default => $account['petSizes'][$key] ?? ''
+            },
             'weightKg' => $account['petWeights'][$key] ?? null
         ];
     }
@@ -169,7 +171,7 @@ function remsGroomingQuotation(
         authResponse(409, 'That schedule is no longer available.');
     }
 
-    $slots = remsValidateGroomingCapacity($data, ['date'=>$date,'time'=>$time,'pets'=>$details]);
+    $slots = remsValidateGroomingCapacity($data, ['date' => $date, 'time' => $time, 'pets' => $details]);
     return [
         'slots' => $slots,
         'customer' => $account['name'],

@@ -155,8 +155,7 @@ function remsRegisteredAccountEmail(
     array $data,
     string $username,
     string $pet = ''
-): ?string
-{
+): ?string {
     $account = $data['customerAccounts'][strtolower($username)] ?? [];
     $email = $account['email'] ?? '';
 

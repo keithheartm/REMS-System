@@ -89,10 +89,10 @@ function shopResult(array $data, bool $admin, string $staffRole = 'unassigned'):
     return ['revision' => $data['revision'], 'shop' => $shop,
         'pendingBookings' => !$admin && $staffRole === 'booking' ? pendingBookingCount($data) : 0,
         'transactionDetails' => $admin ? ($data['transactionDetails'] ?? []) : [],
-       'saleReceiptIds' => $admin ? array_values(array_unique(array_merge(
-    array_keys($data['saleReceipts'] ?? []),
-    array_keys($data['cashSales'] ?? [])
-))) : [],
+        'saleReceiptIds' => $admin ? array_values(array_unique(array_merge(
+            array_keys($data['saleReceipts'] ?? []),
+            array_keys($data['cashSales'] ?? [])
+        ))) : [],
         'pausedModules' => pausedModules(maintenanceSettings($data))];
 }
 
@@ -148,83 +148,85 @@ function shopSnapshot(array $data, ?array $submittedShop = null): array
     validateShopCategories($data, $shop);
 
     // Validate inventory
-  validateInventoryDetails($shop['products']);
+    validateInventoryDetails($shop['products']);
 
-// Check duplicate product batches
-$batchKeys = [];
+    // Check duplicate product batches
+    $batchKeys = [];
 
-foreach ($shop['products'] as $product) {
+    foreach ($shop['products'] as $product) {
 
-    $name = strtolower(trim($product[0]));
-    $category = strtolower(trim($product[1]));
-    $unit = $product[8]['unit'] ?? '';
-    $expiryDate = $product[8]['expiryDate'] ?? '';
+        $name = strtolower(trim($product[0]));
+        $category = strtolower(trim($product[1]));
+        $unit = $product[8]['unit'] ?? '';
+        $expiryDate = $product[8]['expiryDate'] ?? '';
 
-    // Unique batch combination
-    $batchKey = json_encode([
-        $name,
-        $category,
-        $unit,
-        $expiryDate
-    ], JSON_THROW_ON_ERROR);
+        // Unique batch combination
+        $batchKey = json_encode([
+            $name,
+            $category,
+            $unit,
+            $expiryDate
+        ], JSON_THROW_ON_ERROR);
 
-    // Prevent duplicate batches
-    if (isset($batchKeys[$batchKey])) {
+        // Prevent duplicate batches
+        if (isset($batchKeys[$batchKey])) {
+            authResponse(
+                422,
+                'This product already has the same unit and expiration date. Edit the existing batch instead.'
+            );
+        }
+
+        $batchKeys[$batchKey] = true;
+    }
+
+    // Get current date in Manila
+    $today = manilaNow()->format('Y-m-d');
+
+    // Get existing products
+    $previousProducts = array_column(
+        $data['shop']['products'] ?? [],
+        null,
+        6
+    );
+
+    // Validate expiration dates
+    foreach ($shop['products'] as $product) {
+
+        $expiryDate = $product[8]['expiryDate'] ?? '';
+        $productId = $product[6] ?? '';
+        $stock = $product[3] ?? 0;
+
+        // Allow products without expiry date
+        if ($expiryDate === '') {
+            continue;
+        }
+
+        // Allow current and future dates
+        if ($expiryDate >= $today) {
+            continue;
+        }
+
+        $previous = $previousProducts[$productId] ?? null;
+
+        // Retain existing expired products
+        if (
+            $previous !== null &&
+            ($previous[8]['expiryDate'] ?? '') === $expiryDate &&
+            is_numeric($stock) &&
+            $stock >= 0 &&
+            $stock <= ($previous[3] ?? 0)
+        ) {
+            continue;
+        }
+
+        // Reject expired products
         authResponse(
             422,
-            'This product already has the same unit and expiration date. Edit the existing batch instead.'
+            'Cannot add expired products. Please select a valid expiration date.'
         );
     }
 
-    $batchKeys[$batchKey] = true;
-}
-
-// Get current date in Manila
-$today = manilaNow()->format('Y-m-d');
-
-// Get existing products
-$previousProducts = array_column(
-    $data['shop']['products'] ?? [],
-    null,
-    6
-);
-
-// Validate expiration dates
-foreach ($shop['products'] as $product) {
-
-    $expiryDate = $product[8]['expiryDate'] ?? '';
-    $productId = $product[6] ?? '';
-    $stock = $product[3] ?? 0;
-
-    // Allow products without expiry date
-    if ($expiryDate === '') {
-        continue;
-    }
-
-    // Allow current and future dates
-    if ($expiryDate >= $today) {
-        continue;
-    }
-
-    $previous = $previousProducts[$productId] ?? null;
-
-    // Retain existing expired products
-    if (
-        $previous !== null &&
-        ($previous[8]['expiryDate'] ?? '') === $expiryDate &&
-        is_numeric($stock) &&
-        $stock >= 0 &&
-        $stock <= ($previous[3] ?? 0)
-    ) {
-        continue;
-    }
-
-    // Reject expired products
-    authResponse(
-        422,
-        'Cannot add expired products. Please select a valid expiration date.'
-    );
-}
+    remsValidateSellingUnits($data, $shop['products']);
 
     validatePendingPickupProducts(
         $data,
@@ -240,6 +242,56 @@ foreach ($shop['products'] as $product) {
 }
 
 // Prevents deleting inventory that a pending pickup needs so a later cancellation can restore its stock.
+// REMS_SELLING_UNITS_V2 - validate new selling units without rewriting old batch measurements.
+function remsSellingUnitCategory(string $unit): ?string
+{
+    if ($unit === '' || strlen($unit) > 24 || trim($unit) !== $unit) return null;
+    if (in_array($unit, ['g', 'kg'], true)) return 'Weight';
+    if (in_array($unit, ['mL', 'L'], true)) return 'Volume';
+    if (preg_match('/\A(\d+(?:\.\d+)?) (g|kg|mL|L)\z/', $unit, $parts)) {
+        $amount = (float) $parts[1];
+        $digits = in_array($parts[2], ['kg', 'L'], true) ? 3 : 0;
+        $fraction = explode('.', $parts[1], 2)[1] ?? '';
+        if ($amount <= 0 || !is_finite($amount) || preg_match('/[1-9]/', substr($fraction, $digits)) ||
+            $amount * (10 ** $digits) > 9007199254740991) return null;
+        return in_array($parts[2], ['g', 'kg'], true) ? 'Weight' : 'Volume';
+    }
+    return preg_match('/\A[A-Za-z][A-Za-z -]{0,23}\z/', $unit) &&
+        !preg_match('/\A(?:g|kg|ml|l)\z/i', $unit) ? 'Count' : null;
+}
+
+function remsValidateSellingUnits(array $data, array &$products): void
+{
+    $previous = array_column($data['shop']['products'] ?? [], null, 6);
+    $reserved = [];
+    foreach ($data['customerOrders'] ?? [] as $order) {
+        if (!in_array($order['status'] ?? '', ['Awaiting pickup', 'Pending acceptance', 'Accepted'], true)) continue;
+        foreach ($order['items'] ?? [] as $item) {
+            if (is_string($item['id'] ?? null)) $reserved[$item['id']] = true;
+        }
+    }
+    foreach ($products as &$product) {
+        $id = $product[6] ?? '';
+        $old = $previous[$id] ?? null;
+        $priorUnit = $old[8]['unit'] ?? '';
+        $unit = $product[8]['unit'] ?? '';
+        if ($unit === '' && $priorUnit === '' &&
+            ($old !== null || ($data['shop'] ?? null) === null)) continue;
+        $category = is_string($unit) ? remsSellingUnitCategory($unit) : null;
+        if ($unit !== $priorUnit || $old === null) {
+            if ($category === null) authResponse(422, 'Choose a valid selling unit or enter a valid new unit.');
+            if ($old !== null && $priorUnit !== '' &&
+                (($old[3] ?? 0) > 0 || isset($reserved[$id]))) {
+                authResponse(409, 'This batch has stock or a pending reservation. Create a new product variant for a different selling unit.');
+            }
+        }
+        // Keep the original unit string for all existing batches. The category is derived, never trusted from the browser.
+        if ($category !== null) $product[8]['unitCategory'] = $category;
+        elseif (isset($product[8]['unitCategory'])) unset($product[8]['unitCategory']);
+    }
+    unset($product);
+}
+
 function validatePendingPickupProducts(array $data, array $products): void
 {
     $removed = array_diff(array_column($data['shop']['products'] ?? [], 6), array_column($products, 6));
@@ -440,6 +492,9 @@ function recordShopAudit(array &$data, array $account, string $area, string $act
 {
     $data['auditLog'][] = [
         'timestamp' => gmdate('c'), 'account' => $account['username'], 'role' => $account['role'],
+        'staffRole' => ($account['role'] === 'staff' &&
+            in_array($account['staffRole'] ?? '', ['cashier', 'inventory', 'booking', 'unassigned'], true))
+            ? $account['staffRole'] : null,
         'area' => $area, 'activity' => $activity, 'status' => $status,
     ];
 }
@@ -510,6 +565,12 @@ function auditLogResult(array $entries, array $filters, int $page): array
             if (in_array($entry['role'], ['admin', 'super_admin'], true)) $admins[$entry['account']] = true;
         }
         $matches = $when >= $since;
+
+        if (($filters['role'] ?? '') === 'staff' &&
+            ($filters['staffRole'] ?? '') !== '' &&
+            ($entry['staffRole'] ?? '') !== $filters['staffRole']) {
+            $matches = false;
+        }
         foreach (array_keys($lists) as $key) {
             $lists[$key][$entry[$key]] = true;
             if ($filters[$key] !== '' && $filters[$key] !== $entry[$key]) $matches = false;
@@ -537,6 +598,178 @@ function auditLogResult(array $entries, array $filters, int $page): array
 
 // Checks shop permissions and revisions before running dashboard reads and writes.
 // REMS_STAFF_ROLE_REPORT_V1 - scoped, read-only reports.
+// REMS_INVENTORY_BOOKING_REPORTS_V1
+// Store stock changes only from successfully validated inventory-staff saves.
+// This is a separate operational ledger, not a disclosure of Super Admin audit logs.
+function remsRecordInventoryStaffMovements(array &$data, array $account, array $next): void
+{
+    if (($account['role'] ?? '') !== 'staff' || ($account['staffRole'] ?? '') !== 'inventory') return;
+    $old = [];
+    foreach ($data['shop']['products'] ?? [] as $product) {
+        if (is_string($product[6] ?? null) && is_int($product[3] ?? null)) $old[$product[6]] = $product;
+    }
+    $date = manilaNow()->format(DATE_ATOM);
+    foreach ($next['products'] ?? [] as $product) {
+        $id = $product[6] ?? null;
+        $after = $product[3] ?? null;
+        if (!is_string($id) || !is_int($after) || $after < 0) continue;
+        $before = $old[$id][3] ?? 0;
+        if ($before === $after) continue;
+        $data['inventoryStaffMovements'][] = [
+            'actor' => $account['username'],
+            'date' => $date,
+            'product' => (string) ($product[0] ?? ''),
+            'unit' => (string) ($product[8]['unit'] ?? ''),
+            'before' => $before,
+            'after' => $after,
+        ];
+    }
+}
+
+function remsDetailedStaffReport(array $account, array $data, string $view): array
+{
+    $role = $account['staffRole'] ?? '';
+    $allowed = [
+        'inventory' => ['my_stock_movements', 'product_sales'],
+        'booking' => ['grooming_payments', 'hotel_payments', 'my_test_stays'],
+    ];
+    if (($account['role'] ?? '') !== 'staff' || !in_array($view, $allowed[$role] ?? [], true))
+        authResponse(403, 'This report is not available for your staff role.');
+    $money = static fn(int $cents): string => "\u{20B1}" . number_format($cents / 100, 2);
+    $rows = [];
+    $summary = [];
+    if ($role === 'inventory') {
+        requireModuleOnline($data, 'inventory');
+        if ($view === 'my_stock_movements') {
+            $title = 'My Stock Movements';
+            $description = 'Changes made by your account from the time this report is enabled. Earlier changes have no quantity history.';
+            $columns = ['Date and time', 'Product', 'Selling unit', 'Movement', 'Before', 'After', 'Change'];
+            $in = 0;
+            $out = 0;
+            $entries = 0;
+            foreach (array_reverse($data['inventoryStaffMovements'] ?? []) as $row) {
+                if (!is_array($row) || !is_string($row['actor'] ?? null) ||
+                    strcasecmp($row['actor'], $account['username']) !== 0) continue;
+                $before = $row['before'] ?? null;
+                $after = $row['after'] ?? null;
+                if (!is_int($before) || !is_int($after) || $before === $after) continue;
+                $delta = $after - $before;
+                $entries++;
+                if ($delta > 0) $in++;
+                else $out++;
+                $when = (string) ($row['date'] ?? '');
+                $rows[] = [
+                    $when !== '' ? str_replace('T', ' ', substr($when, 0, 19)) : 'Not recorded',
+                    (string) ($row['product'] ?? ''), (string) ($row['unit'] ?? ''),
+                    $delta > 0 ? 'Stock in' : 'Stock out', $before, $after, ($delta > 0 ? '+' : '') . $delta
+                ];
+            }
+            $summary = [['Recorded changes', $entries], ['Stock-in movements', $in], ['Stock-out movements', $out]];
+        } else {
+            $title = 'Product Sales Performance';
+            $description = 'Workspace product totals from saved POS receipts only. Pickup orders and older sales without item-level receipts are excluded. No cashier or customer details.';
+            $columns = ['Product / selling unit', 'Quantity sold', 'Gross item sales'];
+            $products = [];
+            $receiptCount = 0;
+            $completed = [];
+            foreach ($data['shop']['records']['Reports'] ?? [] as $sale) {
+                if (is_string($sale[0] ?? null)) $completed[$sale[0]] = true;
+            }
+            foreach ($data['cashSales'] ?? [] as $id => $record) {
+                if (!isset($completed[$id])) continue;
+                $receipt = $record['receipt'] ?? null;
+                if (!is_array($receipt) || !is_array($receipt['items'] ?? null)) continue;
+                $valid = false;
+                foreach ($receipt['items'] as $item) {
+                    $label = $item['label'] ?? null;
+                    $quantity = $item['quantity'] ?? null;
+                    $price = $item['price'] ?? null;
+                    if (!is_string($label) || $label === '' || !is_int($quantity) || $quantity <= 0 ||
+                        !is_int($price) || $price < 0 || $price > intdiv(PHP_INT_MAX, $quantity)) continue;
+                    $products[$label] ??= ['quantity' => 0, 'gross' => 0];
+                    $products[$label]['quantity'] += $quantity;
+                    $products[$label]['gross'] += $quantity * $price;
+                    $valid = true;
+                }
+                if ($valid) $receiptCount++;
+            }
+            uasort($products, static fn(array $a, array $b): int => $b['gross'] <=> $a['gross']);
+            $gross = 0;
+            foreach ($products as $label => $stats) {
+                $gross += $stats['gross'];
+                $rows[] = [(string) $label, $stats['quantity'], $money($stats['gross'])];
+            }
+            $summary = [['POS receipts included', $receiptCount], ['Product / unit groups', count($products)],
+                ['Gross item sales (before discounts)', $money($gross)]];
+        }
+    } else {
+        requireModuleOnline($data, 'booking');
+        // Use the same strict loopback restriction as the existing test payment workflow.
+        if (!in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true) ||
+            !in_array($_SERVER['HTTP_HOST'] ?? '', ['localhost:8081', '127.0.0.1:8081'], true))
+                authResponse(403, 'These are local test payment reports only.');
+        $own = $view === 'my_test_stays';
+        $service = $view === 'grooming_payments' ? 'Grooming' : 'Pet Hotel';
+
+        if (!$own) {
+            $report = remsStaffServicePaymentHistory($account, $data, $service);
+            $report['title'] = 'My ' . $service . ' Payment Report (Test)';
+            return $report;
+        }
+        $collection = $view === 'grooming_payments' ? 'groomingReservations' : 'hotelTestReservations';
+        $title = $own ? 'My Handled Hotel Stays (Test)' : $service . ' Payment Report (Test)';
+        $description = $own
+            ? 'Only test stays handled by your account (check-in, check-out, late cancellation or no-show). No real money collected.'
+            : 'Verified test payments for this service in your workspace. Read-only. No real money collected.';
+        $columns = ['Booking reference', 'Booking date', 'Booking status', 'Total bill', 'Test amount paid', 'Test refund', 'Test balance'];
+        $paidTotal = 0;
+        $refundTotal = 0;
+        $billTotal = 0;
+        $balanceTotal = 0;
+        $completedCount = 0;
+        $entries = [];
+        foreach ($data[$collection] ?? [] as $row) {
+            if (!is_array($row) || ($row['developmentTest'] ?? false) !== true ||
+                ($row['paymentStatus'] ?? '') !== 'Test Verified') continue;
+            if ($own) {
+                $handled = false;
+                foreach ($row['history'] ?? [] as $event) {
+                    if (is_string($event['actor'] ?? null) &&
+                        strcasecmp($event['actor'], $account['username']) === 0 &&
+                        in_array($event['action'] ?? '', ['Test hotel check-in', 'Test hotel check-out', 'Test late cancellation', 'Test no-show'], true)) {
+                        $handled = true;
+                        break;
+                    }
+                }
+                if (!$handled) continue;
+            }
+            $total = $row['total'] ?? null;
+            $paid = $row['amountPaid'] ?? null;
+            $balance = $row['remaining'] ?? null;
+            if (!is_int($total) || !is_int($paid) || !is_int($balance) ||
+                $total <= 0 || $paid <= 0 || $paid > $total || $balance !== $total - $paid ||
+                !is_string($row['id'] ?? null) || !is_string($row['date'] ?? null)) continue;
+            $status = (string) ($row['status'] ?? '');
+            $closed = in_array($status, ['Cancelled', 'Cancelled - No-show'], true);
+            $refund = $closed ? ($row['testRefundAmount'] ?? 0) : 0;
+            if (!is_int($refund) || $refund < 0 || $refund > $paid) continue;
+            $billTotal += $total;
+            $paidTotal += $paid;
+            $refundTotal += $refund;
+            $balanceTotal += $closed ? 0 : $balance;
+            if (in_array($status, ['Test Completed', 'Completed'], true)) $completedCount++;
+            $entries[] = [$row['id'], $row['date'], $status, $money($total), $money($paid), $money($refund), $closed ? 'Closed' : $money($balance)];
+        }
+        usort($entries, static fn(array $a, array $b): int => strcmp($b[1], $a[1]));
+        $rows = $entries;
+        $summary = [['Verified test bookings', count($rows)], ['Completed test bookings', $completedCount],
+            ['Test bill total', $money($billTotal)], ['Test payments recorded', $money($paidTotal)],
+            ['Simulated refunds', $money($refundTotal)], ['Net test payments', $money($paidTotal - $refundTotal)],
+            ['Outstanding test balances', $money($balanceTotal)]];
+    }
+    return compact('title', 'description', 'columns', 'rows', 'summary');
+}
+
 function remsStaffRoleReport(array $account, array $data): array
 {
     $role = $account['staffRole'] ?? '';
@@ -595,9 +828,15 @@ function remsStaffRoleReport(array $account, array $data): array
             if (!is_array($product) || !is_numeric($product[3] ?? null)) continue;
             $stock = (int) $product[3];
             $threshold = (int) ($product[8]['minimumStock'] ?? 5);
-            if ($stock <= 0) { $status = 'Out of stock'; $out++; }
-            elseif ($stock <= $threshold) { $status = 'Low stock'; $low++; }
-            else { $status = 'In stock'; }
+            if ($stock <= 0) {
+                $status = 'Out of stock';
+                $out++;
+            } elseif ($stock <= $threshold) {
+                $status = 'Low stock';
+                $low++;
+            } else {
+                $status = 'In stock';
+            }
             $rows[] = [(string) ($product[0] ?? ''), (string) ($product[1] ?? ''), (string) ($product[8]['unit'] ?? ''), $stock, $status];
         }
         $summary = [['Product batches', count($rows)], ['Low stock', $low], ['Out of stock', $out]];
@@ -625,37 +864,39 @@ function remsStaffRoleReport(array $account, array $data): array
 }
 
 // REMS_TEST_SERVICE_PAYMENT_HISTORY_V1 - read-only local simulation records.
-function remsStaffServicePaymentHistory(array $account, array $data): array
+// Deposits and final payments belong to the cashier who actually recorded each one.
+function remsStaffServicePaymentHistory(array $account, array $data, ?string $onlyService = null): array
 {
     $role = $account['staffRole'] ?? '';
-    if (($account['role'] ?? '') !== 'staff' || !in_array($role, ['cashier','booking'], true)) {
-        authResponse(403, 'Service payment history is reserved for Cashier and Booking Staff.');
-    }
+    $isAdminReader = ($account['role'] ?? '') === 'admin';
+
+    if (!$isAdminReader && (($account['role'] ?? '') !== 'staff' || $role !== 'booking'))
+        authResponse(403, 'Service payment history is restricted to Booking Staff and Administrators.');
     requireModuleOnline($data, 'booking');
     $entries = [];
     $paidCents = 0;
+    $refundCents = 0;
     $balanceCents = 0;
     $verifiedCount = 0;
     $skipped = 0;
     $username = (string) $account['username'];
     $money = static fn(int $cents): string => "\u{20B1}" . number_format($cents / 100, 2);
     foreach (['groomingReservations' => 'Grooming', 'hotelTestReservations' => 'Pet Hotel'] as $collection => $service) {
+        if ($onlyService !== null && $onlyService !== $service) continue;
         foreach ($data[$collection] ?? [] as $row) {
             if (!is_array($row) || ($row['developmentTest'] ?? false) !== true) continue;
-            $paymentStatus = $row['paymentStatus'] ?? '';
-            if (!in_array($paymentStatus, ['Test Verified','Test Rejected'], true)) continue;
+            $status = $row['paymentStatus'] ?? '';
+            if (!in_array($status, ['Test Verified', 'Test Rejected'], true)) continue;
             $verifier = $row['verifiedBy'] ?? '';
-            if (!is_string($verifier) || $verifier === '') continue;
-            if ($role === 'cashier' && strcasecmp($verifier, $username) !== 0) continue;
             $total = $row['total'] ?? null;
             $paid = $row['amountPaid'] ?? null;
             $balance = $row['remaining'] ?? null;
             $id = $row['id'] ?? null;
             $verifiedAt = $row['verifiedAt'] ?? null;
-            if (!is_int($total) || !is_int($paid) ||
+            if (!is_string($verifier) || $verifier === '' || !is_int($total) || !is_int($paid) ||
                 $total <= 0 || $paid < 0 || $paid > $total ||
-                ($paymentStatus === 'Test Verified' && ($paid <= 0 || !is_int($balance) || $balance !== $total - $paid)) ||
-                ($paymentStatus === 'Test Rejected' && $paid !== 0) ||
+                ($status === 'Test Verified' && ($paid <= 0 || !is_int($balance) || $balance !== $total - $paid)) ||
+                ($status === 'Test Rejected' && $paid !== 0) ||
                 !is_string($id) || !is_string($verifiedAt) || strtotime($verifiedAt) === false) {
                 $skipped++;
                 continue;
@@ -663,34 +904,91 @@ function remsStaffServicePaymentHistory(array $account, array $data): array
             $method = ['cash' => 'Cash', 'gcash' => 'GCash', 'qrph' => 'QR Ph'][$row['paymentMethod'] ?? ''] ?? 'Unknown';
             $reference = $row['transactionReference'] ?? '';
             if (is_string($reference) && preg_match('/\ATEST-[A-Z0-9-]{4,64}\z/', $reference)) $method .= ' / ' . $reference;
-            if ($paymentStatus === 'Test Verified') {
-                $verifiedCount++;
-                $paidCents += $paid;
-                $balanceCents += $balance;
+            $final = $row['balancePayment'] ?? null;
+            $deposit = $paid;
+            if ($final !== null) {
+                if ($status !== 'Test Verified' || !is_array($final) ||
+                    !is_int($final['amount'] ?? null) || $final['amount'] <= 0 ||
+                    !is_string($final['recordedBy'] ?? null) || $final['recordedBy'] === '' ||
+                    !is_string($final['recordedAt'] ?? null) || strtotime($final['recordedAt']) === false ||
+                    ($final['method'] ?? '') !== 'cash' || $balance !== 0 ||
+                    $paid - $final['amount'] !== ($row['downPayment'] ?? null)) {
+                    $skipped++;
+                    continue;
+                }
+                $deposit = $paid - $final['amount'];
             }
-            $entries[] = [
-                'at' => strtotime($verifiedAt),
-                'cells' => [
+            $closed = in_array($row['status'] ?? '', ['Cancelled', 'Cancelled - No-show'], true);
+            $visible = false;
+            if ($isAdminReader || strcasecmp($verifier, $username) === 0) {
+                $visible = true;
+                if ($status === 'Test Verified') {
+                    $verifiedCount++;
+                    $paidCents += $deposit;
+                }
+                $entries[] = ['at' => strtotime($verifiedAt), 'cells' => [
                     $id . ' / ' . $service,
                     (new DateTimeImmutable($verifiedAt))->setTimezone(new DateTimeZone('Asia/Manila'))->format('M j, Y, g:i A'),
-                    $method, $money($total), $money($paid), $paymentStatus === 'Test Verified' ? $money($balance) : 'Not confirmed',
-                    $paymentStatus, $verifier
-                ]
-            ];
+                    'Deposit', $method, $money($total), $money($deposit),
+                    $status === 'Test Verified' ? ($closed ? 'Closed' : $money($balance)) : 'Not confirmed', $closed ? $row['status'] : $status, $verifier
+                ]];
+            }
+            if (is_array($final) && ($isAdminReader || strcasecmp($final['recordedBy'], $username) === 0)) {
+                $visible = true;
+                $verifiedCount++;
+                $paidCents += $final['amount'];
+                $entries[] = ['at' => strtotime($final['recordedAt']), 'cells' => [
+                    $id . ' / ' . $service,
+                    (new DateTimeImmutable($final['recordedAt']))->setTimezone(new DateTimeZone('Asia/Manila'))->format('M j, Y, g:i A'),
+                    'Final balance', 'Test cash', $money($total), $money($final['amount']),
+                    $closed ? 'Closed' : $money($balance), $closed ? $row['status'] : 'Test balance recorded', $final['recordedBy']
+                ]];
+            }
+            if ($visible && $status === 'Test Verified' && !$closed) $balanceCents += $balance;
+            $refund = $row['testRefundAmount'] ?? 0;
+            $cancelledAt = $row['cancelledAt'] ?? null;
+            if ($closed && $status === 'Test Verified' && is_int($refund) && $refund > 0 && $refund <= $paid &&
+                is_string($cancelledAt) && strtotime($cancelledAt) !== false) {
+
+                if (!$isAdminReader) {
+                    $finalRefund = is_array($final) ? min($refund, $final['amount']) : 0;
+                    $depositRefund = $refund - $finalRefund;
+
+                    $refund = strcasecmp($verifier, $username) === 0 ? $depositRefund : 0;
+
+                    if (is_array($final) && strcasecmp($final['recordedBy'], $username) === 0) {
+                        $refund += $finalRefund;
+                    }
+                }
+
+                if ($refund <= 0) continue;
+
+                $refundCents += $refund;
+                $entries[] = ['at' => strtotime($cancelledAt), 'cells' => [
+                    $id . ' / ' . $service,
+                    (new DateTimeImmutable($cancelledAt))->setTimezone(new DateTimeZone('Asia/Manila'))->format('M j, Y, g:i A'),
+                    'Simulated refund', 'Simulation', $money($total), $money(-$refund), 'Closed', 'Test refund recorded', 'Test cancellation policy'
+                ]];
+            }
         }
     }
     usort($entries, static fn(array $a, array $b): int => $b['at'] <=> $a['at']);
-    $description = $role === 'cashier'
-        ? 'TEST ONLY - service payments reviewed by your account. No real money collected.'
-        : 'TEST ONLY - grooming and pet hotel payments in your workspace. View-only; no real money collected.';
+    $description = $isAdminReader
+        ? 'TEST ONLY - consolidated grooming and pet hotel payments in your workspace. No real money collected.'
+        : 'TEST ONLY - service deposits and balances recorded by your account. Simulated refunds are attributed to your original recorded payments.';
     if ($skipped) $description .= ' Invalid test entries excluded: ' . $skipped . '.';
     return [
         'title' => 'Service Transaction History (Test)',
         'description' => $description,
-        'columns' => ['Booking / Service','Reviewed at','Method / Reference','Total','Test paid','Remaining','Payment status','Reviewed by'],
+        'columns' => ['Booking / Service', 'Recorded at', 'Payment type', 'Method / Reference', 'Booking total', 'Test paid', 'Current balance', 'Payment status', 'Recorded by'],
         'rows' => array_column($entries, 'cells'),
-        'summary' => [['Verified test payments', $verifiedCount], ['Test amount paid', $money($paidCents)],
-            ['Recorded test balance', $money($balanceCents)]]
+        'summary' => [
+            ['Recorded test payments', $verifiedCount],
+            ['Test amount paid', $money($paidCents)],
+            ['Current test balances', $money($balanceCents)],
+            ['Simulated refunds', $money($refundCents)],
+            ['Net test payments', $money($paidCents - $refundCents)]
+        ]
     ];
 }
 
@@ -702,11 +1000,12 @@ function handleShopRequest(string $action): never
     $inventoryStaff = $account['role'] === 'staff'
         && ($account['staffRole'] ?? '') === 'inventory';
     if ($action === 'staff_service_payment_history') {
-        if ($account['role'] !== 'staff' || !in_array($account['staffRole'] ?? '', ['cashier','booking'], true)) {
-            authResponse(403, 'Service payment history is reserved for Cashier and Booking Staff.');
+        if (($account['role'] ?? '') !== 'admin' &&
+            (($account['role'] ?? '') !== 'staff' || ($account['staffRole'] ?? '') !== 'booking')) {
+            authResponse(403, 'Service payment history is restricted to Booking Staff and Administrators.');
         }
-        if (!in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1','::1'], true) ||
-            !in_array($_SERVER['HTTP_HOST'] ?? '', ['127.0.0.1:8081','localhost:8081'], true)) {
+        if (!in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true) ||
+            !in_array($_SERVER['HTTP_HOST'] ?? '', ['127.0.0.1:8081', 'localhost:8081'], true)) {
             authResponse(403, 'Local test payment history only.');
         }
         header('Cache-Control: no-store');
@@ -716,11 +1015,13 @@ function handleShopRequest(string $action): never
         authResponse(200, '', $report);
     }
     if ($action === 'staff_report_read') {
-        if ($account['role'] !== 'staff' || !in_array($account['staffRole'] ?? '', ['cashier','inventory','booking'], true)) {
+        if ($account['role'] !== 'staff' || !in_array($account['staffRole'] ?? '', ['cashier', 'inventory', 'booking'], true)) {
             authResponse(403, 'This report is reserved for assigned staff.');
         }
-        $report = withShopData(false, static function (array $data) use ($account): array {
-            return remsStaffRoleReport($account, $data);
+        $view = $_POST['reportView'] ?? '';
+        if (!is_string($view) || strlen($view) > 40) authResponse(422, 'Invalid report.');
+        $report = withShopData(false, static function (array $data) use ($account, $view): array {
+            return $view === '' ? remsStaffRoleReport($account, $data) : remsDetailedStaffReport($account, $data, $view);
         });
         authResponse(200, '', $report);
     }
@@ -745,10 +1046,10 @@ function handleShopRequest(string $action): never
             $orders = [];
             foreach ($data['customerOrders'] ?? [] as $order) {
                 if (!is_array($order)) continue;
-                $public = array_intersect_key($order, array_flip(['id','customer','total','status']));
+                $public = array_intersect_key($order, array_flip(['id', 'customer', 'total', 'status']));
                 $public['items'] = [];
                 foreach ($order['items'] ?? [] as $item) {
-                    if (is_array($item)) $public['items'][] = array_intersect_key($item, array_flip(['name','quantity']));
+                    if (is_array($item)) $public['items'][] = array_intersect_key($item, array_flip(['name', 'quantity']));
                 }
                 $orders[] = $public;
             }
@@ -854,6 +1155,7 @@ function handleShopRequest(string $action): never
                 authResponse(403, 'Administrators have read-only access to appointment records.');
             }
             checkAppointmentChanges($data['shop']['records'][APPOINTMENTS] ?? [], $next['records'][APPOINTMENTS], $data);
+            remsRecordInventoryStaffMovements($data, $account, $next);
             auditShopSave($data, $account, $next);
             $data['shop'] = $next;
             $data['revision']++;
@@ -1010,8 +1312,7 @@ function remsValidateFefo(array $products, array $lines): void
 
         $batches = array_filter(
             $products,
-            static function (array $product)
-                use ($key, $batchKey, $today): bool {
+            static function (array $product) use ($key, $batchKey, $today): bool {
 
                 $expiry =
                     $product[8]['expiryDate'] ?? '';
@@ -1117,31 +1418,31 @@ function completeCashSale(array &$data, array $account, array $sale): array
             authResponse(422, 'Check the products and quantities in the cart.');
         }
         [$productId, $quantity] = $line;
-      $product = $productIndexes[$productId];
+        $product = $productIndexes[$productId];
 
-unset($productIndexes[$productId]);
+        unset($productIndexes[$productId]);
 
-// Check expiration date
-$expiryDate = $product[8]['expiryDate'] ?? '';
+        // Check expiration date
+        $expiryDate = $product[8]['expiryDate'] ?? '';
 
-$today = manilaNow()->format('Y-m-d');
+        $today = manilaNow()->format('Y-m-d');
 
-// Prevent selling expired products
-if ($expiryDate !== '' && $expiryDate < $today) {
-    authResponse(
-        422,
-        'Cannot sell ' . $product[0] .
-        ' because this product is already expired.'
-    );
-}
+        // Prevent selling expired products
+        if ($expiryDate !== '' && $expiryDate < $today) {
+            authResponse(
+                422,
+                'Cannot sell ' . $product[0] .
+                ' because this product is already expired.'
+            );
+        }
 
-// Check available stock
-if ($product[3] < $quantity) {
-    authResponse(
-        409,
-        'Stock changed. Review the cart and try again.'
-    );
-}
+        // Check available stock
+        if ($product[3] < $quantity) {
+            authResponse(
+                409,
+                'Stock changed. Review the cart and try again.'
+            );
+        }
         $unit = $product[8]['unit'] ?? '';
         $label = $product[0] . ($unit !== '' ? ' · ' . $unit : '');
         $price = (int) round($product[2] * 100);
@@ -1154,19 +1455,19 @@ if ($product[3] < $quantity) {
     if ($total !== $subtotal - $discount) authResponse(409, 'The total changed. Review the cart and try again.');
     if ($cash < $total) authResponse(422, 'Cash received must cover the total.');
 
-// Validate FEFO before deducting stock
-remsValidateFefo($next['products'], $lines);
+    // Validate FEFO before deducting stock
+    remsValidateFefo($next['products'], $lines);
 
-// Deduct the exact validated batches
-foreach ($next['products'] as &$product) {
-    $product[3] =
-        $remainingStock[$product[6] ?? '']
-        ?? $product[3];
-}
+    // Deduct the exact validated batches
+    foreach ($next['products'] as &$product) {
+        $product[3] =
+            $remainingStock[$product[6] ?? '']
+            ?? $product[3];
+    }
 
-unset($product);
+    unset($product);
 
-unset($product);
+    unset($product);
     unset($product);
     $date = manilaNow()->format('Y-m-d');
     $receipt = compact('id', 'date', 'items', 'subtotal', 'discountType', 'discount', 'total', 'cash');

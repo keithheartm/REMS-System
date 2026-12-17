@@ -17,9 +17,10 @@ const unitSelect = productForm.elements.unit;
 const sellingAmount = productForm.elements.price;
 
 const productUnitGroups = new Map(
-    [...unitSelect.querySelectorAll('optgroup')].map(group =>
-        [group.label, [...group.children].map(option => option.value)]
-    )
+    [...unitSelect.querySelectorAll('optgroup')].map((group) => [
+        group.label,
+        [...group.children].map((option) => option.value)
+    ])
 );
 
 const unitGroupsByCategory = new Map([
@@ -27,15 +28,15 @@ const unitGroupsByCategory = new Map([
     ['Grooming', ['Volume', 'Count']],
     ['Accessories', ['Count']],
     ['Toys', ['Count']],
-    ['Hygiene', ['Volume', 'Weight', 'Count']],
+    ['Hygiene', ['Volume', 'Weight', 'Count']]
 ]);
 
-const sampleProducts = JSON.parse(
-    document.querySelector('#initial-products').textContent
-);
+const sampleProducts = JSON.parse(document.querySelector('#initial-products').textContent);
 
-const storageKey = 'rems-demo-products' + (admin.dataset.workspace === 'shop' ? '' : ':' + admin.dataset.workspace);
-let products = sampleProducts.map(product => [...product]);
+const storageKey =
+    'rems-demo-products' +
+    (admin.dataset.workspace === 'shop' ? '' : ':' + admin.dataset.workspace);
+let products = sampleProducts.map((product) => [...product]);
 
 try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
@@ -60,95 +61,98 @@ const removePhoto = document.querySelector('#remove-product-photo');
 
 let previousAdminPage = 'Dashboard';
 
-const adminHistoryPages = [
-    'Transaction History',
-    'Audit Logs'
-];
+const adminHistoryPages = ['Transaction History', 'Audit Logs'];
 
 // Navigation
 function showSection(name) {
     // REMS_ROLE_NAVIGATION_ALLOWLIST_V1
     if (admin.dataset.role === 'staff') {
         const allowedByRole = {
-            cashier: ['Dashboard', 'Point of Sale', 'Reservation', 'Transaction History', 'Reports', 'Settings'],
+            cashier: [
+                'Dashboard',
+                'Point of Sale',
+                'Reservation',
+                'Transaction History',
+                'Reports',
+                'Settings'
+            ],
             inventory: ['Dashboard', 'Inventory', 'Reports', 'Settings'],
-            booking: ['Dashboard', 'Customers', 'Pets', 'Grooming & Pet Hotel', 'Booking', 'Transaction History', 'Reports', 'Settings']
+            booking: [
+                'Dashboard',
+                'Customers',
+                'Pets',
+                'Grooming & Pet Hotel',
+                'Booking',
+                'Transaction History',
+                'Reports',
+                'Settings'
+            ]
         };
         const allowed = allowedByRole[admin.dataset.staffRole] ?? ['Dashboard', 'Settings'];
         if (!allowed.includes(name)) return;
     }
     if (
         admin.dataset.role === 'admin' &&
-        [
-            'Point of Sale',
-            'Customers',
-            'Pets',
-            'Audit Logs'
-        ].includes(name)
-    ) return;
+        ['Point of Sale', 'Customers', 'Pets', 'Audit Logs'].includes(name)
+    )
+        return;
 
     // REMS_CASHIER_HISTORY_V1: Cashier uses a scoped Staff view, never Admin history.
-    const cashierHistory = admin.dataset.role === 'staff' &&
-        ['cashier', 'booking'].includes(admin.dataset.staffRole) && name === 'Transaction History';
+    const cashierHistory =
+        admin.dataset.role === 'staff' &&
+        ['cashier', 'booking'].includes(admin.dataset.staffRole) &&
+        name === 'Transaction History';
     if (
         admin.dataset.role === 'staff' &&
-        [
-            'User Management',
-            ...adminHistoryPages
-        ].includes(name) && !cashierHistory
-    ) return;
+        ['User Management', ...adminHistoryPages].includes(name) &&
+        !cashierHistory
+    )
+        return;
 
-    const staffReportView = admin.dataset.role === 'staff' &&
-        (name === 'Reports' || cashierHistory);
-    if (staffReportView && !['cashier', 'inventory', 'booking'].includes(admin.dataset.staffRole)) return;
+    const staffReportView =
+        admin.dataset.role === 'staff' && (name === 'Reports' || cashierHistory);
+    if (staffReportView && !['cashier', 'inventory', 'booking'].includes(admin.dataset.staffRole))
+        return;
     const staffReportPanel = document.querySelector('#staff-role-report');
     if (staffReportPanel) staffReportPanel.hidden = !staffReportView;
 
     const currentPage = admin.dataset.page;
 
-    if (
-        name === 'Settings' &&
-        currentPage &&
-        currentPage !== 'Settings'
-    ) {
+    if (name === 'Settings' && currentPage && currentPage !== 'Settings') {
         previousAdminPage = currentPage;
     }
 
-    document.querySelector('#profile-settings').hidden =
-        name !== 'Settings';
+    document.querySelector('#profile-settings').hidden = name !== 'Settings';
 
-    document.querySelector('#dashboard').hidden =
-        name !== 'Dashboard';
+    document.querySelector('#dashboard').hidden = name !== 'Dashboard';
 
-    document.querySelector('#inventory').hidden =
-        name !== 'Inventory';
+    document.querySelector('#inventory').hidden = name !== 'Inventory';
 
-    document.querySelector('#operations').hidden = staffReportView || [
-        'Dashboard',
-        'Inventory',
-        'Point of Sale',
-        'Customers',
-        'Settings',
-        'Reservation',
-        ...adminHistoryPages
-    ].includes(name);
+    document.querySelector('#operations').hidden =
+        staffReportView ||
+        [
+            'Dashboard',
+            'Inventory',
+            'Point of Sale',
+            'Customers',
+            'Settings',
+            'Reservation',
+            ...adminHistoryPages
+        ].includes(name);
 
-    const reservationPage =
-        document.querySelector('#reservation-page');
+    const reservationPage = document.querySelector('#reservation-page');
 
     if (reservationPage) {
         reservationPage.hidden = name !== 'Reservation';
     }
 
-    document.querySelectorAll('[data-admin-history]').forEach(section => {
+    document.querySelectorAll('[data-admin-history]').forEach((section) => {
         section.hidden = section.dataset.adminHistory !== name;
     });
 
-    document.querySelector('#pos').hidden =
-        name !== 'Point of Sale';
+    document.querySelector('#pos').hidden = name !== 'Point of Sale';
 
-    document.querySelector('#customers-page').hidden =
-        name !== 'Customers';
+    document.querySelector('#customers-page').hidden = name !== 'Customers';
 
     const modules = {
         Inventory: ['inventory', '#inventory'],
@@ -160,11 +164,9 @@ function showSection(name) {
 
     const module = modules[name];
 
-    const paused = module &&
-        JSON.parse(admin.dataset.pausedModules).includes(module[0]);
+    const paused = module && JSON.parse(admin.dataset.pausedModules).includes(module[0]);
 
-    const maintenanceNotice =
-        document.querySelector('#shop-maintenance-notice');
+    const maintenanceNotice = document.querySelector('#shop-maintenance-notice');
 
     maintenanceNotice.hidden = !paused;
 
@@ -178,7 +180,7 @@ function showSection(name) {
 
     admin.dataset.page = name;
 
-    document.querySelectorAll('.sidebar [data-section]').forEach(button => {
+    document.querySelectorAll('.sidebar [data-section]').forEach((button) => {
         if (button.dataset.section === name) {
             button.setAttribute('aria-current', 'page');
         } else {
@@ -190,13 +192,11 @@ function showSection(name) {
         renderProducts();
     }
 
-    document.dispatchEvent(
-        new CustomEvent('rems:section', { detail: name })
-    );
+    document.dispatchEvent(new CustomEvent('rems:section', { detail: name }));
 }
 
 // Close dialogs
-document.querySelectorAll('dialog .close').forEach(button => {
+document.querySelectorAll('dialog .close').forEach((button) => {
     button.addEventListener('click', () => {
         button.closest('dialog').close();
     });
@@ -205,7 +205,7 @@ document.querySelectorAll('dialog .close').forEach(button => {
 // Initialize
 document.addEventListener('DOMContentLoaded', () => initializeShop());
 
-document.querySelectorAll('[data-section]').forEach(button => {
+document.querySelectorAll('[data-section]').forEach((button) => {
     button.addEventListener('click', () => {
         if (button.closest('.low')) {
             filter.value = 'low';
@@ -230,62 +230,46 @@ function appendCell(row, value, className = '') {
 
 // Low stock
 function isLowStock(product) {
-    return product[3] > 0 &&
-        product[3] <= (product[8]?.minimumStock ?? 5);
+    return product[3] > 0 && product[3] <= (product[8]?.minimumStock ?? 5);
 }
 
 // Check duplicate product batch
-function sameProductVariant(
-    product,
-    name,
-    category,
-    unit,
-    expiryDate
-) {
+function sameProductVariant(product, name, category, unit, expiryDate) {
     return (
-        product[0].trim().toLowerCase() ===
-            name.trim().toLowerCase() &&
-
-        product[1].trim().toLowerCase() ===
-            category.trim().toLowerCase() &&
-
+        product[0].trim().toLowerCase() === name.trim().toLowerCase() &&
+        product[1].trim().toLowerCase() === category.trim().toLowerCase() &&
         (product[8]?.unit ?? '') === unit &&
-
         (product[8]?.expiryDate ?? '') === expiryDate
     );
 }
 
 // Product label
 function productLabel(product) {
-    return product[8]?.unit
-        ? product[0] + ' · ' + product[8].unit
-        : product[0];
+    return product[8]?.unit ? product[0] + ' · ' + product[8].unit : product[0];
 }
 
 // Product barcodes
 function productBarcodes(product) {
-    return [
-        product[7],
-        ...(product[8]?.itemBarcodes ?? [])
-    ].filter(Boolean);
+    return [product[7], ...(product[8]?.itemBarcodes ?? [])].filter(Boolean);
 }
 
 // Barcode check digit
 function barcodeCheckDigit(body) {
     const sum = [...body].reduce(
-        (total, digit, index) =>
-            total + Number(digit) * (index % 2 === 0 ? 1 : 3),
+        (total, digit, index) => total + Number(digit) * (index % 2 === 0 ? 1 : 3),
         0
     );
 
-    return String((10 - sum % 10) % 10);
+    return String((10 - (sum % 10)) % 10);
 }
 
 // Validate barcode
 function validItemBarcode(barcode) {
-    return typeof barcode === 'string' &&
+    return (
+        typeof barcode === 'string' &&
         /^\d{13}$/.test(barcode) &&
-        barcode[12] === barcodeCheckDigit(barcode.slice(0, 12));
+        barcode[12] === barcodeCheckDigit(barcode.slice(0, 12))
+    );
 }
 
 // Generate barcode
@@ -295,18 +279,12 @@ function generateItemBarcode() {
     let barcode;
 
     do {
-        const random = crypto.getRandomValues(
-            new Uint32Array(2)
-        );
+        const random = crypto.getRandomValues(new Uint32Array(2));
 
-        const body = '29' + [...random]
-            .map(value =>
-                String(value % 100000).padStart(5, '0')
-            )
-            .join('');
+        const body =
+            '29' + [...random].map((value) => String(value % 100000).padStart(5, '0')).join('');
 
         barcode = body + barcodeCheckDigit(body);
-
     } while (used.has(barcode));
 
     return barcode;
@@ -344,23 +322,17 @@ function drawItemBarcode(canvas, barcode) {
         'LGGLGL'
     ][Number(barcode[0])];
 
-    const flip = bits =>
-        bits.replace(/[01]/g, bit =>
-            bit === '1' ? '0' : '1'
-        );
+    const flip = (bits) => bits.replace(/[01]/g, (bit) => (bit === '1' ? '0' : '1'));
 
     const left = [...barcode.slice(1, 7)]
         .map((digit, index) => {
             const bits = digitPatterns[digit];
 
-            return parity[index] === 'L'
-                ? bits
-                : [...flip(bits)].reverse().join('');
-        }).join('');
-
-    const right = [...barcode.slice(7)]
-        .map(digit => flip(digitPatterns[digit]))
+            return parity[index] === 'L' ? bits : [...flip(bits)].reverse().join('');
+        })
         .join('');
+
+    const right = [...barcode.slice(7)].map((digit) => flip(digitPatterns[digit])).join('');
 
     const bars = '101' + left + '01010' + right + '101';
 
@@ -368,23 +340,13 @@ function drawItemBarcode(canvas, barcode) {
 
     context.fillStyle = '#fff';
 
-    context.fillRect(
-        0,
-        0,
-        canvas.width,
-        canvas.height
-    );
+    context.fillRect(0, 0, canvas.width, canvas.height);
 
     context.fillStyle = '#000';
 
     for (const [index, bar] of [...bars].entries()) {
         if (bar === '1') {
-            context.fillRect(
-                24 + index * 2,
-                4,
-                2,
-                canvas.height - 8
-            );
+            context.fillRect(24 + index * 2, 4, 2, canvas.height - 8);
         }
     }
 }
@@ -395,17 +357,13 @@ function validExpiryDate(date) {
         return true;
     }
 
-    if (
-        typeof date !== 'string' ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(date)
-    ) {
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
         return false;
     }
 
     const value = new Date(date + 'T00:00:00Z');
 
-    return Number.isFinite(value.getTime()) &&
-        value.toISOString().slice(0, 10) === date;
+    return Number.isFinite(value.getTime()) && value.toISOString().slice(0, 10) === date;
 }
 
 // Check if expired ang product
@@ -425,221 +383,117 @@ function validProductExpiry(date, before, stock) {
     }
 
     // Retain existing expired records
-    if (
-        before &&
-        before[8]?.expiryDate === date &&
-        Number(stock) <= Number(before[3])
-    ) {
+    if (before && before[8]?.expiryDate === date && Number(stock) <= Number(before[3])) {
         return true;
     }
 
     return false;
 }
 
-// Measurement
-const measurementInput =
-    productForm.elements.measurementValue;
-
-const measurementSelect =
-    productForm.elements.measurementUnit;
-
-const measurementGroups = {
+// REMS_SELLING_UNITS_V2 - quantities count actual selling units, not bulk conversions.
+const measurementSelect = productForm.elements.measurementUnit;
+const newUnitInput = document.querySelector('#product-custom-unit-input');
+const newUnitLabel = document.querySelector('#product-custom-unit');
+const unitCategoryDisplay = document.querySelector('#product-unit-category');
+const standardUnitGroups = {
     Weight: ['g', 'kg'],
     Volume: ['mL', 'L'],
-    Count: ['Piece', 'Pair', 'Pack', 'Box', 'Set']
+    Count: ['Piece', 'Pair', 'Pack', 'Box', 'Set', 'Sack']
 };
 
-const measurementLabels = {
-    g: 'Gram (g)',
-    kg: 'Kilogram (kg)',
-    mL: 'Milliliter (mL)',
-    L: 'Liter (L)',
-    Piece: 'Piece',
-    Pair: 'Pair',
-    Pack: 'Pack',
-    Box: 'Box',
-    Set: 'Set'
-};
-
-// Available units
-function unitsForCategory(category) {
-    const groups = unitGroupsByCategory.get(category)
-        ?? Object.keys(measurementGroups);
-
-    return groups.flatMap(
-        group => measurementGroups[group]
-    );
+function sellingUnitCategory(unit) {
+    if (typeof unit !== 'string' || !unit || unit.length > 24 || unit !== unit.trim()) return null;
+    if (standardUnitGroups.Weight.includes(unit)) return 'Weight';
+    if (standardUnitGroups.Volume.includes(unit)) return 'Volume';
+    const measured = unitMeasurement(unit);
+    if (measured) return measured.kind === 'weight' ? 'Weight' : 'Volume';
+    if (/^[A-Za-z][A-Za-z -]{0,23}$/.test(unit) && !/^(?:g|kg|ml|l)$/i.test(unit)) return 'Count';
+    return null;
 }
 
-// Check measurement unit
-function isMeasuredUnit(unit) {
-    return ['g', 'kg', 'mL', 'L'].includes(unit);
-}
-
-// Validate combined unit
-function validProductUnit(category, unit) {
-    if (
-        typeof unit !== 'string' ||
-        unit.length > 24
-    ) {
-        return false;
-    }
-
-    const allowed = unitsForCategory(category);
-
-    if (measurementGroups.Count.includes(unit)) {
-        return allowed.includes(unit);
-    }
-
-    const match =
-        /^(\d+(?:\.\d+)?) (g|kg|mL|L)$/.exec(unit);
-
-    return Boolean(
-        match &&
-        allowed.includes(match[2]) &&
-        unitMeasurement(unit)
-    );
-}
-
-// Combine measurement and unit
-function syncMeasurementUnit() {
-    const unit = measurementSelect.value;
-    const measured = isMeasuredUnit(unit);
-
-    measurementInput.required = measured;
-    measurementInput.disabled = !measured;
-
-    measurementInput.setCustomValidity('');
-
-    let combined = '';
-
+function normalizeSellingUnit(value) {
+    const raw = value.trim().replace(/ +/g, ' ');
+    const known = Object.values(standardUnitGroups)
+        .flat()
+        .find((unit) => unit.toLowerCase() === raw.toLowerCase());
+    if (known) return known;
+    const measured = /^(\d+(?:\.\d+)?) (g|kg|ml|l)$/i.exec(raw);
     if (measured) {
-        const largeUnit =
-            unit === 'kg' || unit === 'L';
-
-        measurementInput.min =
-            largeUnit ? '0.001' : '1';
-
-        measurementInput.step =
-            largeUnit ? '0.001' : '1';
-
-        const amount = Number(measurementInput.value);
-
-        if (
-            measurementInput.value !== '' &&
-            amount > 0
-        ) {
-            combined = amount + ' ' + unit;
-        }
-
-        if (
-            measurementInput.value !== '' &&
-            !validProductUnit(
-                productForm.elements.category.value,
-                combined
-            )
-        ) {
-            measurementInput.setCustomValidity(
-                'Enter a valid positive measurement.'
-            );
-
-            combined = '';
-        }
-
-    } else if (measurementGroups.Count.includes(unit)) {
-        measurementInput.value = '1';
-        combined = unit;
-
-    } else {
-        measurementInput.value = '';
+        const symbol = Object.values(standardUnitGroups)
+            .flat()
+            .find((unit) => unit.toLowerCase() === measured[2].toLowerCase());
+        return measured[1] + ' ' + symbol;
     }
-
-    // Retain database format
-    unitSelect.replaceChildren(
-        new Option(
-            combined || 'Choose a unit',
-            combined
-        )
-    );
-
-    unitSelect.value = combined;
+    const previous = products
+        .map((product) => product[8]?.unit)
+        .find((unit) => typeof unit === 'string' && unit.toLowerCase() === raw.toLowerCase());
+    return previous ?? raw;
 }
 
-// Update product units
+function validProductUnit(category, unit) {
+    return Boolean(
+        sellingUnitCategory(unit) ||
+        (typeof unit === 'string' && unit && products[productIndex]?.[8]?.unit === unit)
+    );
+}
+
+function syncMeasurementUnit() {
+    const custom = measurementSelect.value === '__new_unit__';
+    newUnitLabel.hidden = !custom;
+    newUnitInput.disabled = !custom;
+    newUnitInput.required = custom;
+    const unit = custom ? normalizeSellingUnit(newUnitInput.value) : measurementSelect.value;
+    const group = sellingUnitCategory(unit);
+    const valid = validProductUnit(productForm.elements.category.value, unit);
+    newUnitInput.setCustomValidity(
+        custom && !valid ? 'Enter a valid unit, e.g. Bottle, Sack or 250 g.' : ''
+    );
+    const selected = valid ? unit : '';
+    unitSelect.replaceChildren(new Option(selected || 'Choose a unit', selected));
+    unitSelect.value = selected;
+    unitCategoryDisplay.value = group ?? (selected ? 'Legacy unit' : '');
+}
+
 function updateProductUnits(selectedUnit, readOnly = false) {
-    const allowed = unitsForCategory(
-        productForm.elements.category.value
-    );
-
-    measurementSelect.replaceChildren(
-        new Option('Choose a unit', ''),
-        ...allowed.map(unit =>
-            new Option(measurementLabels[unit], unit)
-        )
-    );
-
-    measurementInput.value = '';
-    measurementSelect.value = '';
-
-    measurementSelect.disabled = false;
-    unitSelect.disabled = false;
-
-    // Load saved measurement
-    if (selectedUnit) {
-        const match =
-            /^(\d+(?:\.\d+)?) (g|kg|mL|L)$/
-                .exec(selectedUnit);
-
-        if (match && allowed.includes(match[2])) {
-            measurementInput.value = match[1];
-            measurementSelect.value = match[2];
-
-        } else if (allowed.includes(selectedUnit)) {
-            measurementSelect.value = selectedUnit;
+    const choices = new Set(Object.values(standardUnitGroups).flat());
+    for (const units of productUnitGroups.values()) for (const unit of units) choices.add(unit);
+    for (const product of products) {
+        const unit = product[8]?.unit;
+        if (typeof unit === 'string' && unit) choices.add(unit);
+    }
+    if (selectedUnit) choices.add(selectedUnit);
+    measurementSelect.replaceChildren(new Option('Choose a selling unit', ''));
+    for (const group of ['Weight', 'Volume', 'Count', 'Legacy unit']) {
+        const block = document.createElement('optgroup');
+        block.label = group;
+        for (const unit of choices) {
+            if ((sellingUnitCategory(unit) ?? 'Legacy unit') === group)
+                block.append(new Option(unit, unit));
         }
+        if (block.children.length) measurementSelect.append(block);
     }
-
+    measurementSelect.add(new Option('Add new unit...', '__new_unit__'));
+    measurementSelect.value = selectedUnit || '';
+    newUnitInput.value = '';
+    const existing = products[productIndex];
+    const locked = Boolean(existing && existing[3] > 0 && existing[8]?.unit);
+    measurementSelect.disabled = readOnly || locked;
+    // Keep canonical unit enabled for editable forms, even when changing the unit is forbidden.
+    unitSelect.disabled = readOnly;
     syncMeasurementUnit();
-
-    // Show older saved units
-    if (readOnly && selectedUnit && !unitSelect.value) {
-        measurementSelect.add(
-            new Option(selectedUnit, selectedUnit)
-        );
-
-        measurementSelect.value = selectedUnit;
-
-        unitSelect.replaceChildren(
-            new Option(selectedUnit, selectedUnit)
-        );
-
-        measurementInput.setCustomValidity('');
-    }
-
-    // Disable fields in View mode
-    if (readOnly) {
-        measurementInput.disabled = true;
-        measurementSelect.disabled = true;
-        unitSelect.disabled = true;
-    }
 }
 
 // Convert measurement
 function unitMeasurement(unit) {
-    const match =
-        /^(\d+(?:\.\d+)?) (mL|L|g|kg)$/.exec(unit);
+    const match = /^(\d+(?:\.\d+)?) (mL|L|g|kg)$/.exec(unit);
 
     if (!match) return null;
 
     const [, amount, symbol] = match;
 
-    const kind = symbol === 'L' || symbol === 'mL'
-        ? 'volume'
-        : 'weight';
+    const kind = symbol === 'L' || symbol === 'mL' ? 'volume' : 'weight';
 
-    const digits = symbol === 'L' || symbol === 'kg'
-        ? 3
-        : 0;
+    const digits = symbol === 'L' || symbol === 'kg' ? 3 : 0;
 
     const [whole, fraction = ''] = amount.split('.');
 
@@ -649,16 +503,9 @@ function unitMeasurement(unit) {
 
     const quantity =
         BigInt(whole) * BigInt(10 ** digits) +
-        BigInt(
-            fraction
-                .slice(0, digits)
-                .padEnd(digits, '0') || '0'
-        );
+        BigInt(fraction.slice(0, digits).padEnd(digits, '0') || '0');
 
-    if (
-        quantity <= 0n ||
-        quantity > BigInt(Number.MAX_SAFE_INTEGER)
-    ) {
+    if (quantity <= 0n || quantity > BigInt(Number.MAX_SAFE_INTEGER)) {
         return null;
     }
 
@@ -670,11 +517,7 @@ function unitMeasurement(unit) {
 
 // Calculate price
 function priceForUnit(basis, unit) {
-    if (
-        !basis ||
-        !Number.isSafeInteger(basis.cents) ||
-        basis.cents < 0
-    ) {
+    if (!basis || !Number.isSafeInteger(basis.cents) || basis.cents < 0) {
         return null;
     }
 
@@ -685,97 +528,54 @@ function priceForUnit(basis, unit) {
     const original = unitMeasurement(basis.unit);
     const target = unitMeasurement(unit);
 
-    if (
-        !original ||
-        !target ||
-        original.kind !== target.kind
-    ) {
+    if (!original || !target || original.kind !== target.kind) {
         return null;
     }
 
     const divisor = BigInt(original.quantity);
 
-    const rounded = (
-        BigInt(basis.cents) *
-        BigInt(target.quantity) +
-        divisor / 2n
-    ) / divisor;
+    const rounded = (BigInt(basis.cents) * BigInt(target.quantity) + divisor / 2n) / divisor;
 
-    return rounded <= BigInt(Number.MAX_SAFE_INTEGER)
-        ? Number(rounded)
-        : null;
+    return rounded <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(rounded) : null;
 }
 
 // Pricing basis
 function enteredUnitPrice(unit, amount) {
     return unit && validMoney(amount)
         ? {
-            unit,
-            cents: Math.round(Number(amount) * 100)
-        }
+              unit,
+              cents: Math.round(Number(amount) * 100)
+          }
         : null;
 }
 
-// Update selling price
+// Each real selling unit has its own manually entered price.
 function updatePriceForSelectedUnit() {
     const unit = unitSelect.value;
-
     if (!unit) return;
-
-    if (!unitPriceBasis) {
-        unitPriceBasis = enteredUnitPrice(
-            unit,
-            sellingAmount.value
-        );
-
-        return;
+    if (unitPriceBasis && unitPriceBasis.unit !== unit) {
+        sellingAmount.value = '';
+        unitPriceBasis = null;
+    } else if (!unitPriceBasis) {
+        unitPriceBasis = enteredUnitPrice(unit, sellingAmount.value);
     }
-
-    const amount = priceForUnit(
-        unitPriceBasis,
-        unit
-    );
-
-    sellingAmount.value = amount === null
-        ? ''
-        : (amount / 100).toFixed(2);
 }
 
-// Category change
-productForm.elements.category.addEventListener('change', () => {
-    updateProductUnits(unitSelect.value);
-    updatePriceForSelectedUnit();
-});
-
-// Measurement change
-measurementInput.addEventListener('input', () => {
-    syncMeasurementUnit();
-});
-
-measurementInput.addEventListener('change', () => {
-    syncMeasurementUnit();
-    updatePriceForSelectedUnit();
-});
-
-// Unit change
+// Unit selection: choose the package that will actually be sold.
 measurementSelect.addEventListener('change', () => {
-    if (
-        measurementInput.disabled &&
-        isMeasuredUnit(measurementSelect.value)
-    ) {
-        measurementInput.value = '';
-    }
+    syncMeasurementUnit();
+    updatePriceForSelectedUnit();
+    if (!newUnitInput.disabled) newUnitInput.focus();
+});
 
+newUnitInput.addEventListener('input', () => {
     syncMeasurementUnit();
     updatePriceForSelectedUnit();
 });
 
 // Selling price change
 sellingAmount.addEventListener('input', () => {
-    unitPriceBasis = enteredUnitPrice(
-        unitSelect.value,
-        sellingAmount.value
-    );
+    unitPriceBasis = enteredUnitPrice(unitSelect.value, sellingAmount.value);
 });
 
 // Inventory filtering
@@ -786,25 +586,18 @@ function matchingInventoryProducts() {
 
     return products
         .map((product, index) => ({ product, index }))
-        .filter(({ product }) =>
-            productLabel(product)
-                .toLowerCase()
-                .includes(query) &&
-
-            (!category.value ||
-                product[1] === category.value) &&
-
-            (selectedStockStatus === 'all' || inventoryStockStatus(product) === selectedStockStatus)
+        .filter(
+            ({ product }) =>
+                productLabel(product).toLowerCase().includes(query) &&
+                (!category.value || product[1] === category.value) &&
+                (selectedStockStatus === 'all' ||
+                    inventoryStockStatus(product) === selectedStockStatus)
         );
 }
 
 // Stock status
 function inventoryStockStatus(product) {
-    return product[3] === 0
-        ? 'out'
-        : isLowStock(product)
-            ? 'low'
-            : 'in';
+    return product[3] === 0 ? 'out' : isLowStock(product) ? 'low' : 'in';
 }
 
 const stockStatusLabels = {
@@ -818,14 +611,10 @@ function renderProducts() {
     const matching = matchingInventoryProducts();
 
     if (inventoryPdfButton) {
-        inventoryPdfButton.disabled =
-            !matching.length || shopRevision === null;
+        inventoryPdfButton.disabled = !matching.length || shopRevision === null;
     }
 
-    const pageCount = Math.max(
-        1,
-        Math.ceil(matching.length / 5)
-    );
+    const pageCount = Math.max(1, Math.ceil(matching.length / 5));
 
     page = Math.min(page, pageCount);
 
@@ -833,90 +622,72 @@ function renderProducts() {
 
     rows.replaceChildren();
 
-    matching.slice(start, start + 5)
-        .forEach(({ product, index }) => {
-            const [, group, price, stock, icon] = product;
+    matching.slice(start, start + 5).forEach(({ product, index }) => {
+        const [, group, price, stock, icon] = product;
 
-            const row = rows.insertRow();
+        const row = rows.insertRow();
 
-            const nameCell = appendCell(row, '');
+        const nameCell = appendCell(row, '');
 
-            const item = document.createElement('div');
+        const item = document.createElement('div');
 
-            item.className = 'product-name';
+        item.className = 'product-name';
 
-            const thumbnail =
-                document.createElement('span');
+        const thumbnail = document.createElement('span');
 
-            thumbnail.className = 'product-image';
-            thumbnail.textContent = icon;
+        thumbnail.className = 'product-image';
+        thumbnail.textContent = icon;
 
-            thumbnail.setAttribute(
-                'aria-hidden',
-                'true'
-            );
+        thumbnail.setAttribute('aria-hidden', 'true');
 
-            showRecordPhoto(
-                thumbnail,
-                product[5],
-                icon
-            );
+        showRecordPhoto(thumbnail, product[5], icon);
 
-            const productText =
-                document.createElement('span');
+        const productText = document.createElement('span');
 
-            const brand =
-                product[8]?.brand ?? '';
+        const brand = product[8]?.brand ?? '';
 
-            const productName =
-                product[8]?.productName ?? product[0];
+        const productName = product[8]?.productName ?? product[0];
 
-            const unit =
-                product[8]?.unit ?? '';
+        const unit = product[8]?.unit ?? '';
 
-            // Bold brand
-            if (brand) {
-                const brandText =
-                    document.createElement('strong');
+        // Bold brand
+        if (brand) {
+            const brandText = document.createElement('strong');
 
-                brandText.textContent = brand;
-                brandText.style.fontWeight = '700';
+            brandText.textContent = brand;
+            brandText.style.fontWeight = '700';
 
-                productText.append(brandText, ' ');
-            }
+            productText.append(brandText, ' ');
+        }
 
-            // Normal product name
-            productText.append(productName);
+        // Normal product name
+        productText.append(productName);
 
-            // Measurement
-            if (unit) {
-                productText.append(' · ' + unit);
-            }
+        // Measurement
+        if (unit) {
+            productText.append(' · ' + unit);
+        }
 
-            // Expiration date display
-            const expiry =
-                product[8]?.expiryDate ?? '';
+        // Expiration date display
+        const expiry = product[8]?.expiryDate ?? '';
 
-            if (expiry && validExpiryDate(expiry)) {
-                const expiryText =
-                    document.createElement('small');
+        if (expiry && validExpiryDate(expiry)) {
+            const expiryText = document.createElement('small');
 
-                const expired = expiry < localDate();
+            const expired = expiry < localDate();
 
-                const formattedDate = new Date(
-                    expiry + 'T00:00:00+08:00'
-                ).toLocaleDateString('en-US', {
-                    year: 'numeric',
-                    month: 'short',
-                    day: 'numeric',
-                    timeZone: 'Asia/Manila'
-                });
+            const formattedDate = new Date(expiry + 'T00:00:00+08:00').toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                timeZone: 'Asia/Manila'
+            });
 
-                expiryText.textContent = expired
-                    ? 'Expired: ' + formattedDate
-                    : 'Expiry: ' + formattedDate;
+            expiryText.textContent = expired
+                ? 'Expired: ' + formattedDate
+                : 'Expiry: ' + formattedDate;
 
-                expiryText.style.cssText = `
+            expiryText.style.cssText = `
                     display: block;
                     font-size: 11px;
                     font-weight: 500;
@@ -924,55 +695,40 @@ function renderProducts() {
                     color: ${expired ? '#dc2626' : '#827166'};
                 `;
 
-                productText.append(expiryText);
-            }
+            productText.append(expiryText);
+        }
 
-            item.append(thumbnail, productText);
+        item.append(thumbnail, productText);
 
-            nameCell.append(item);
+        nameCell.append(item);
 
-            appendCell(row, group);
+        appendCell(row, group);
 
-            appendCell(
-                row,
-                '₱' + Number(price).toFixed(2)
-            );
+        appendCell(row, '₱' + Number(price).toFixed(2));
 
-            const status = inventoryStockStatus(product);
+        const status = inventoryStockStatus(product);
 
-            // Stock per batch
-const stockCell = appendCell(
-    row,
-    stock,
-    'stock-' + status
-);
+        // Stock per batch
+        const stockCell = appendCell(row, stock, 'stock-' + status);
 
-// Find matching product batches
-const matchingBatches = products.filter(entry =>
-    entry[0].trim().toLowerCase() ===
-        product[0].trim().toLowerCase() &&
+        // Find matching product batches
+        const matchingBatches = products.filter(
+            (entry) =>
+                entry[0].trim().toLowerCase() === product[0].trim().toLowerCase() &&
+                entry[1].trim().toLowerCase() === product[1].trim().toLowerCase() &&
+                (entry[8]?.unit ?? '') === (product[8]?.unit ?? '')
+        );
 
-    entry[1].trim().toLowerCase() ===
-        product[1].trim().toLowerCase() &&
+        // Calculate combined stock
+        const totalStock = matchingBatches.reduce((total, entry) => total + Number(entry[3]), 0);
 
-    (entry[8]?.unit ?? '') ===
-        (product[8]?.unit ?? '')
-);
+        // Display combined stock
+        if (matchingBatches.length > 1) {
+            const totalText = document.createElement('small');
 
-// Calculate combined stock
-const totalStock = matchingBatches.reduce(
-    (total, entry) => total + Number(entry[3]),
-    0
-);
+            totalText.textContent = 'Total: ' + totalStock;
 
-// Display combined stock
-if (matchingBatches.length > 1) {
-
-    const totalText = document.createElement('small');
-
-    totalText.textContent = 'Total: ' + totalStock;
-
-    totalText.style.cssText = `
+            totalText.style.cssText = `
         display: block;
         font-size: 11px;
         font-weight: 500;
@@ -981,84 +737,66 @@ if (matchingBatches.length > 1) {
         white-space: nowrap;
     `;
 
-    stockCell.append(totalText);
-}
+            stockCell.append(totalText);
+        }
 
-            const badge =
-                document.createElement('span');
+        const badge = document.createElement('span');
 
-            badge.className =
-                'status ' + status + '-stock';
+        badge.className = 'status ' + status + '-stock';
 
-            badge.textContent =
-                '● ' + stockStatusLabels[status];
+        badge.textContent = '● ' + stockStatusLabels[status];
 
-            appendCell(row, '').append(badge);
+        appendCell(row, '').append(badge);
 
-            const actions = appendCell(row, '');
+        const actions = appendCell(row, '');
 
-            for (
-                const [label, mode] of !canManageInventory
-                    ? [['◉ View', 'view']]
-                    : [
-                        ['◉ View', 'view'],
-                        ['Edit', 'edit']
-                    ]
-            ) {
-                const button =
-                    document.createElement('button');
+        for (const [label, mode] of !canManageInventory
+            ? [['◉ View', 'view']]
+            : [
+                  ['◉ View', 'view'],
+                  ['Edit', 'edit']
+              ]) {
+            const button = document.createElement('button');
 
-                button.className = mode === 'edit'
-                    ? 'row-action row-action-edit'
-                    : 'row-action';
+            button.className = mode === 'edit' ? 'row-action row-action-edit' : 'row-action';
 
-                button.textContent = label;
+            button.textContent = label;
 
-                button.addEventListener('click', () => {
-                    openProduct(mode, index);
-                });
+            button.addEventListener('click', () => {
+                openProduct(mode, index);
+            });
 
-                actions.append(button);
-            }
+            actions.append(button);
+        }
 
-            if (!isStaff) {
-                const remove = retailButton(
-                    'Delete',
-                    () => deleteProduct(product, remove),
-                    'row-action row-action-delete'
-                );
+        if (!isStaff) {
+            const remove = retailButton(
+                'Delete',
+                () => deleteProduct(product, remove),
+                'row-action row-action-delete'
+            );
 
-                remove.setAttribute(
-                    'aria-label',
-                    'Delete ' + productLabel(product)
-                );
+            remove.setAttribute('aria-label', 'Delete ' + productLabel(product));
 
-                actions.append(remove);
-            }
-        });
+            actions.append(remove);
+        }
+    });
 
     if (matching.length === 0) {
-        appendCell(
-            rows.insertRow(),
-            'No products found.'
-        ).colSpan = 6;
+        appendCell(rows.insertRow(), 'No products found.').colSpan = 6;
     }
 
-    document.querySelector('#product-count').textContent =
-        matching.length
+    document.querySelector('#product-count').textContent = matching.length
+        ? 'Showing ' +
+          (start + 1) +
+          '–' +
+          Math.min(start + 5, matching.length) +
+          ' of ' +
+          matching.length +
+          ' products'
+        : 'Showing 0 products';
 
-            ? 'Showing ' +
-                (start + 1) +
-                '–' +
-                Math.min(start + 5, matching.length) +
-                ' of ' +
-                matching.length +
-                ' products'
-
-            : 'Showing 0 products';
-
-    const pagination =
-        document.querySelector('#pagination');
+    const pagination = document.querySelector('#pagination');
 
     pagination.replaceChildren();
 
@@ -1067,19 +805,14 @@ if (matchingBatches.length > 1) {
         [page, page],
         ['›', page + 1]
     ]) {
-        const button =
-            document.createElement('button');
+        const button = document.createElement('button');
 
         button.textContent = label;
 
-        button.disabled =
-            target < 1 || target > pageCount;
+        button.disabled = target < 1 || target > pageCount;
 
         if (target === page) {
-            button.setAttribute(
-                'aria-current',
-                'page'
-            );
+            button.setAttribute('aria-current', 'page');
         }
 
         button.addEventListener('click', () => {
@@ -1093,7 +826,6 @@ if (matchingBatches.length > 1) {
 
 // Inventory PDF
 async function downloadInventoryPdf(inventory, date) {
-
     const pdf = new window.jspdf.jsPDF({
         unit: 'pt',
         format: 'a4'
@@ -1101,32 +833,15 @@ async function downloadInventoryPdf(inventory, date) {
 
     const margin = 40;
 
-    const pageWidth =
-        pdf.internal.pageSize.getWidth();
+    const pageWidth = pdf.internal.pageSize.getWidth();
 
-    const columns = [
-        'Product',
-        'Category',
-        'Selling Price',
-        'Stock',
-        'Status'
-    ];
+    const columns = ['Product', 'Category', 'Selling Price', 'Stock', 'Status'];
 
-    const widths = [
-        205,
-        95,
-        90,
-        45,
-        80
-    ];
+    const widths = [205, 95, 90, 45, 80];
 
-    const tableWidth = widths.reduce(
-        (total, width) => total + width,
-        0
-    );
+    const tableWidth = widths.reduce((total, width) => total + width, 0);
 
-    const pageBottom =
-        pdf.internal.pageSize.getHeight() - margin;
+    const pageBottom = pdf.internal.pageSize.getHeight() - margin;
 
     const lineHeight = 13;
 
@@ -1135,25 +850,18 @@ async function downloadInventoryPdf(inventory, date) {
     // Official logo
     const reportLogo = await getRemsReportLogo();
 
-    const logoSize = fitRemsReportLogo(
-        reportLogo,
-        220,
-        90
-    );
+    const logoSize = fitRemsReportLogo(reportLogo, 220, 90);
 
-    const generatedBy =
-        admin.dataset.username || 'Admin';
+    const generatedBy = admin.dataset.username || 'Admin';
 
-    const generatedAt =
-        new Intl.DateTimeFormat('en-PH', {
-            dateStyle: 'long',
-            timeStyle: 'medium',
-            timeZone: 'Asia/Manila'
-        }).format(new Date());
+    const generatedAt = new Intl.DateTimeFormat('en-PH', {
+        dateStyle: 'long',
+        timeStyle: 'medium',
+        timeZone: 'Asia/Manila'
+    }).format(new Date());
 
     // Report header
     const drawHeader = () => {
-
         pdf.addImage(
             reportLogo.dataUrl,
             'PNG',
@@ -1168,24 +876,13 @@ async function downloadInventoryPdf(inventory, date) {
         // Report title
         pdf.setFillColor(184, 75, 41);
 
-        pdf.rect(
-            margin,
-            y,
-            tableWidth,
-            30,
-            'F'
-        );
+        pdf.rect(margin, y, tableWidth, 30, 'F');
 
         pdf.setFont('helvetica', 'bold');
         pdf.setFontSize(16);
         pdf.setTextColor(255, 255, 255);
 
-        pdf.text(
-            'INVENTORY REPORT',
-            pageWidth / 2,
-            y + 20,
-            { align: 'center' }
-        );
+        pdf.text('INVENTORY REPORT', pageWidth / 2, y + 20, { align: 'center' });
 
         y += 47;
 
@@ -1193,32 +890,18 @@ async function downloadInventoryPdf(inventory, date) {
         pdf.setFontSize(10);
         pdf.setTextColor(73, 51, 40);
 
-        pdf.text(
-            'Report Date: ' + formatDay(date),
-            margin,
-            y
-        );
+        pdf.text('Report Date: ' + formatDay(date), margin, y);
 
         y += 16;
 
-        pdf.text(
-            'Total Product Records: ' + inventory.length,
-            margin,
-            y
-        );
+        pdf.text('Total Product Records: ' + inventory.length, margin, y);
 
         y += 12;
 
         // Table header
         pdf.setFillColor(184, 75, 41);
 
-        pdf.rect(
-            margin,
-            y,
-            tableWidth,
-            24,
-            'F'
-        );
+        pdf.rect(margin, y, tableWidth, 24, 'F');
 
         pdf.setFont('helvetica', 'bold');
         pdf.setTextColor(255, 255, 255);
@@ -1226,12 +909,7 @@ async function downloadInventoryPdf(inventory, date) {
         let x = margin;
 
         columns.forEach((label, index) => {
-
-            pdf.text(
-                label,
-                x + 7,
-                y + 16
-            );
+            pdf.text(label, x + 7, y + 16);
 
             x += widths[index];
         });
@@ -1246,49 +924,31 @@ async function downloadInventoryPdf(inventory, date) {
 
     // Inventory records
     inventory.forEach((product, index) => {
-
-        const expiryDate =
-            product[8]?.expiryDate ?? '';
+        const expiryDate = product[8]?.expiryDate ?? '';
 
         const productName =
-            productLabel(product) +
-            (expiryDate
-                ? '\nExpiry: ' + formatDay(expiryDate)
-                : '');
+            productLabel(product) + (expiryDate ? '\nExpiry: ' + formatDay(expiryDate) : '');
 
         const values = [
             productName,
             product[1],
             'PHP ' + Number(product[2]).toFixed(2),
             String(product[3]),
-            stockStatusLabels[
-                inventoryStockStatus(product)
-            ]
+            stockStatusLabels[inventoryStockStatus(product)]
         ];
 
-        const lines = values.map(
-            (value, column) =>
-                pdf.splitTextToSize(
-                    value,
-                    widths[column] - 14
-                )
+        const lines = values.map((value, column) =>
+            pdf.splitTextToSize(value, widths[column] - 14)
         );
 
-        const lineCount = Math.max(
-            ...lines.map(cell => cell.length)
-        );
+        const lineCount = Math.max(...lines.map((cell) => cell.length));
 
         let offset = 0;
 
         while (offset < lineCount) {
-
-            const remaining = Math.floor(
-                (pageBottom - y - 10) /
-                lineHeight
-            );
+            const remaining = Math.floor((pageBottom - y - 10) / lineHeight);
 
             if (remaining < 1) {
-
                 pdf.addPage();
 
                 drawHeader();
@@ -1296,43 +956,20 @@ async function downloadInventoryPdf(inventory, date) {
                 continue;
             }
 
-            const count = Math.min(
-                lineCount - offset,
-                remaining
-            );
+            const count = Math.min(lineCount - offset, remaining);
 
-            const height =
-                count * lineHeight + 10;
+            const height = count * lineHeight + 10;
 
             // Row colors
-            pdf.setFillColor(
-                ...(index % 2 === 0
-                    ? [255, 243, 232]
-                    : [255, 255, 255])
-            );
+            pdf.setFillColor(...(index % 2 === 0 ? [255, 243, 232] : [255, 255, 255]));
 
-            pdf.rect(
-                margin,
-                y,
-                tableWidth,
-                height,
-                'F'
-            );
+            pdf.rect(margin, y, tableWidth, height, 'F');
 
             let x = margin;
 
             lines.forEach((cell, column) => {
-
-                cell.slice(
-                    offset,
-                    offset + count
-                ).forEach((line, row) => {
-
-                    pdf.text(
-                        line,
-                        x + 7,
-                        y + 14 + row * lineHeight
-                    );
+                cell.slice(offset, offset + count).forEach((line, row) => {
+                    pdf.text(line, x + 7, y + 14 + row * lineHeight);
                 });
 
                 x += widths[column];
@@ -1340,12 +977,7 @@ async function downloadInventoryPdf(inventory, date) {
 
             pdf.setDrawColor(226, 212, 200);
 
-            pdf.line(
-                margin,
-                y + height,
-                margin + tableWidth,
-                y + height
-            );
+            pdf.line(margin, y + height, margin + tableWidth, y + height);
 
             y += height;
 
@@ -1354,15 +986,10 @@ async function downloadInventoryPdf(inventory, date) {
     });
 
     // Total stock
-    const totalStock = inventory.reduce(
-        (total, product) =>
-            total + Number(product[3]),
-        0
-    );
+    const totalStock = inventory.reduce((total, product) => total + Number(product[3]), 0);
 
     // Footer space
     if (y + 100 > pageBottom) {
-
         pdf.addPage();
 
         drawHeader();
@@ -1372,30 +999,15 @@ async function downloadInventoryPdf(inventory, date) {
 
     pdf.setFillColor(184, 75, 41);
 
-    pdf.rect(
-        margin,
-        y,
-        tableWidth,
-        28,
-        'F'
-    );
+    pdf.rect(margin, y, tableWidth, 28, 'F');
 
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(12);
     pdf.setTextColor(255, 255, 255);
 
-    pdf.text(
-        'TOTAL STOCK',
-        margin + 8,
-        y + 18
-    );
+    pdf.text('TOTAL STOCK', margin + 8, y + 18);
 
-    pdf.text(
-        String(totalStock),
-        margin + tableWidth - 8,
-        y + 18,
-        { align: 'right' }
-    );
+    pdf.text(String(totalStock), margin + tableWidth - 8, y + 18, { align: 'right' });
 
     y += 48;
 
@@ -1404,113 +1016,67 @@ async function downloadInventoryPdf(inventory, date) {
     pdf.setFontSize(10);
     pdf.setTextColor(73, 51, 40);
 
-    pdf.text(
-        'Generated by: ' + generatedBy,
-        margin,
-        y
-    );
+    pdf.text('Generated by: ' + generatedBy, margin, y);
 
     y += 15;
 
-    pdf.text(
-        'Date and time generated: ' + generatedAt,
-        margin,
-        y
-    );
+    pdf.text('Date and time generated: ' + generatedAt, margin, y);
 
     y += 15;
 
-    pdf.text(
-        'Time zone: Asia/Manila',
-        margin,
-        y
-    );
+    pdf.text('Time zone: Asia/Manila', margin, y);
 
     // Page numbers
     const totalPages = pdf.getNumberOfPages();
 
-    for (
-        let page = 1;
-        page <= totalPages;
-        page++
-    ) {
-
+    for (let page = 1; page <= totalPages; page++) {
         pdf.setPage(page);
 
-        const pageHeight =
-            pdf.internal.pageSize.getHeight();
+        const pageHeight = pdf.internal.pageSize.getHeight();
 
         pdf.setFont('helvetica', 'normal');
         pdf.setFontSize(9);
         pdf.setTextColor(73, 51, 40);
         pdf.setDrawColor(226, 212, 200);
 
-        pdf.line(
-            margin,
-            pageHeight - 30,
-            margin + tableWidth,
-            pageHeight - 30
-        );
+        pdf.line(margin, pageHeight - 30, margin + tableWidth, pageHeight - 30);
 
-        pdf.text(
-            'System-generated report - REMS',
-            margin,
-            pageHeight - 17
-        );
+        pdf.text('System-generated report - REMS', margin, pageHeight - 17);
 
-        pdf.text(
-            'Page ' + page + ' of ' + totalPages,
-            margin + tableWidth,
-            pageHeight - 17,
-            { align: 'right' }
-        );
+        pdf.text('Page ' + page + ' of ' + totalPages, margin + tableWidth, pageHeight - 17, {
+            align: 'right'
+        });
     }
 
     // Download PDF
-    pdf.save(
-        'rems-inventory-' + date + '.pdf'
-    );
+    pdf.save('rems-inventory-' + date + '.pdf');
 }
 
 // Download inventory
-inventoryPdfButton?.addEventListener(
-    'click',
-    async () => {
+inventoryPdfButton?.addEventListener('click', async () => {
+    const matching = matchingInventoryProducts();
 
-        const matching =
-            matchingInventoryProducts();
+    if (!matching.length) return;
 
-        if (!matching.length) return;
+    inventoryPdfButton.disabled = true;
 
-        inventoryPdfButton.disabled = true;
+    inventoryMessage.textContent = 'Generating inventory report...';
 
-        inventoryMessage.textContent =
-            'Generating inventory report...';
+    try {
+        await downloadInventoryPdf(
+            matching.map(({ product }) => product),
+            localDate()
+        );
 
-        try {
+        inventoryMessage.textContent = 'Inventory PDF downloaded successfully.';
+    } catch (error) {
+        console.error(error);
 
-            await downloadInventoryPdf(
-                matching.map(({ product }) => product),
-                localDate()
-            );
-
-            inventoryMessage.textContent =
-                'Inventory PDF downloaded successfully.';
-
-        } catch (error) {
-
-            console.error(error);
-
-            inventoryMessage.textContent =
-                'Could not export PDF: ' +
-                error.message;
-
-        } finally {
-
-            renderProducts();
-        }
+        inventoryMessage.textContent = 'Could not export PDF: ' + error.message;
+    } finally {
+        renderProducts();
     }
-);
+});
 
 // Reset page
 function resetPage() {
@@ -1522,17 +1088,12 @@ function resetPage() {
 async function deleteProduct(product, button) {
     const name = productLabel(product);
 
-    if (
-        !window.confirm(
-            'Delete ' + name + ' from inventory?'
-        )
-    ) return;
+    if (!window.confirm('Delete ' + name + ' from inventory?')) return;
 
     if (!products.includes(product)) {
         renderProducts();
 
-        inventoryMessage.textContent =
-            'The product list changed. Select the product again.';
+        inventoryMessage.textContent = 'The product list changed. Select the product again.';
 
         return;
     }
@@ -1543,7 +1104,7 @@ async function deleteProduct(product, button) {
 
     try {
         await storeShop(
-            products.filter(entry => entry !== product),
+            products.filter((entry) => entry !== product),
             records
         );
 
@@ -1551,12 +1112,9 @@ async function deleteProduct(product, button) {
 
         refreshDashboard();
 
-        inventoryMessage.textContent =
-            'Deleted ' + name + '.';
-
+        inventoryMessage.textContent = 'Deleted ' + name + '.';
     } catch (error) {
-        inventoryMessage.textContent =
-            error.message;
+        inventoryMessage.textContent = error.message;
 
         button.disabled = false;
     }
@@ -1588,8 +1146,7 @@ function openProduct(mode, index = -1) {
 
     productPhoto = product?.[5] ?? '';
 
-    document.querySelector('#product-photo-field').hidden =
-        readOnly;
+    document.querySelector('#product-photo-field').hidden = readOnly;
 
     updatePhotoPreview(readOnly);
 
@@ -1607,7 +1164,7 @@ function openProduct(mode, index = -1) {
         price: product?.[2],
         stock: product?.[3],
         minimumStock: specs?.minimumStock,
-        expiryDate: specs?.expiryDate,
+        expiryDate: specs?.expiryDate
     };
 
     for (const [key, value] of Object.entries(fields)) {
@@ -1620,21 +1177,11 @@ function openProduct(mode, index = -1) {
         }
     }
 
-    updateProductUnits(
-        specs?.unit,
-        readOnly
-    );
+    updateProductUnits(specs?.unit, readOnly);
 
-    unitPriceBasis = specs?.pricingBasis ??
-        enteredUnitPrice(
-            specs?.unit,
-            product?.[2]
-        );
+    unitPriceBasis = enteredUnitPrice(specs?.unit, product?.[2]);
 
-    const submit =
-        productForm.querySelector(
-            'button:not([type="button"])'
-        );
+    const submit = productForm.querySelector('button:not([type="button"])');
 
     submit.hidden = readOnly;
 
@@ -1651,7 +1198,6 @@ function updatePhotoPreview(readOnly = false) {
 
     if (productPhoto) {
         photoPreview.src = productPhoto;
-
     } else {
         photoPreview.removeAttribute('src');
     }
@@ -1661,11 +1207,10 @@ function updatePhotoPreview(readOnly = false) {
 function validMoney(value) {
     const text = String(value ?? '');
 
-    return /^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(text) &&
-
-        Number.isSafeInteger(
-            Math.round(Number(text) * 100)
-        );
+    return (
+        /^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(text) &&
+        Number.isSafeInteger(Math.round(Number(text) * 100))
+    );
 }
 
 // Display product photo
@@ -1674,8 +1219,7 @@ function showRecordPhoto(frame, photo, fallback) {
 
     if (!photo) return;
 
-    const image =
-        document.createElement('img');
+    const image = document.createElement('img');
 
     image.alt = '';
 
@@ -1708,17 +1252,13 @@ photoField.addEventListener('change', async () => {
         productPhoto = picture;
 
         updatePhotoPreview();
-
     } catch (error) {
         if (pendingPhoto !== loading) return;
 
         photoField.value = '';
 
         photoError.textContent =
-            error instanceof DOMException
-                ? 'This picture could not be opened.'
-                : error.message;
-
+            error instanceof DOMException ? 'This picture could not be opened.' : error.message;
     } finally {
         if (pendingPhoto === loading) {
             pendingPhoto = null;
@@ -1740,36 +1280,31 @@ removePhoto.addEventListener('click', () => {
 });
 
 // Add Product button
-document.querySelector('#add-product')
-    .addEventListener('click', () => {
-        openProduct('add');
-    });
+document.querySelector('#add-product').addEventListener('click', () => {
+    openProduct('add');
+});
 
 // Save Product
-productForm.addEventListener('submit', async event => {
+productForm.addEventListener('submit', async (event) => {
     event.preventDefault();
 
     if (!canManageInventory) return;
 
     if (pendingPhoto) {
-        photoError.textContent =
-            'Wait for the picture preview before saving.';
+        photoError.textContent = 'Wait for the picture preview before saving.';
 
         return;
     }
 
     const data = new FormData(productForm);
 
-    const brand =
-        String(data.get('brand') ?? '').trim();
+    const brand = String(data.get('brand') ?? '').trim();
 
-    const productName =
-        String(data.get('product') ?? '').trim();
+    const productName = String(data.get('product') ?? '').trim();
 
     // Validate product name
     if (!productName) {
-        photoError.textContent =
-            'Enter a product name.';
+        photoError.textContent = 'Enter a product name.';
 
         productForm.elements.product.focus();
 
@@ -1778,16 +1313,13 @@ productForm.addEventListener('submit', async event => {
 
     // Validate brand
     if (brand.length > 100) {
-        photoError.textContent =
-            'Brand name is too long.';
+        photoError.textContent = 'Brand name is too long.';
 
         return;
     }
 
     // Combine brand and product name
-    const name = [brand, productName]
-        .filter(Boolean)
-        .join(' ');
+    const name = [brand, productName].filter(Boolean).join(' ');
 
     const before = products[productIndex];
 
@@ -1807,15 +1339,11 @@ productForm.addEventListener('submit', async event => {
 
     // Prevent expired products
     if (!validProductExpiry(expiryDate, before, stock)) {
-        photoError.textContent =
-            'Please select a valid expiration date.';
+        photoError.textContent = 'Please select a valid expiration date.';
 
         const notice = document.createElement('dialog');
 
-        notice.setAttribute(
-            'aria-labelledby',
-            'expiry-notice-title'
-        );
+        notice.setAttribute('aria-labelledby', 'expiry-notice-title');
 
         notice.style.cssText = `
             width: 380px;
@@ -1908,19 +1436,21 @@ productForm.addEventListener('submit', async event => {
 
         document.body.appendChild(notice);
 
-        const closeButton =
-            notice.querySelector('button');
+        const closeButton = notice.querySelector('button');
 
         closeButton.addEventListener('click', () => {
             notice.close();
         });
 
-        notice.addEventListener('close', () => {
-            notice.remove();
+        notice.addEventListener(
+            'close',
+            () => {
+                notice.remove();
 
-            productForm.elements.expiryDate.focus();
-
-        }, { once: true });
+                productForm.elements.expiryDate.focus();
+            },
+            { once: true }
+        );
 
         notice.showModal();
 
@@ -1931,21 +1461,16 @@ productForm.addEventListener('submit', async event => {
 
     // Validate product details
     if (
-        !Array.from(
-            productForm.elements.category.options
-        ).some(option => option.value === group) ||
-
-        !validMoney(price) ||
-
-        !validMoney(retailAmount) ||
-
-        ![stock, minimumStock].every(value =>
-            /^\d+$/.test(value) &&
-            Number.isSafeInteger(Number(value))
+        !Array.from(productForm.elements.category.options).some(
+            (option) => option.value === group
         ) ||
-
+        !validMoney(price) ||
+        !validMoney(retailAmount) ||
+        ![stock, minimumStock].every(
+            (value) => /^\d+$/.test(value) && Number.isSafeInteger(Number(value))
+        ) ||
         !validProductUnit(group, unit) ||
-
+        (before?.[8]?.unit && before[3] > 0 && before[8].unit !== unit) ||
         !validExpiryDate(expiryDate)
     ) {
         photoError.textContent =
@@ -1956,16 +1481,9 @@ productForm.addEventListener('submit', async event => {
 
     // Prevent duplicate batches
     if (
-        products.some((entry, index) =>
-            index !== productIndex &&
-
-            sameProductVariant(
-                entry,
-                name,
-                group,
-                unit,
-                expiryDate
-            )
+        products.some(
+            (entry, index) =>
+                index !== productIndex && sameProductVariant(entry, name, group, unit, expiryDate)
         )
     ) {
         photoError.textContent =
@@ -1974,13 +1492,9 @@ productForm.addEventListener('submit', async event => {
         return;
     }
 
-    const enteredPrice =
-        enteredUnitPrice(unit, price);
+    const enteredPrice = enteredUnitPrice(unit, price);
 
-    const pricingBasis =
-        priceForUnit(unitPriceBasis, unit) === enteredPrice.cents
-            ? unitPriceBasis
-            : enteredPrice;
+    const pricingBasis = enteredPrice;
 
     // Product details
     const specs = {
@@ -2010,20 +1524,14 @@ productForm.addEventListener('submit', async event => {
 
     if (productIndex === -1) {
         next.unshift(product);
-
     } else {
         next[productIndex] = product;
     }
 
     try {
-        await storeShop(
-            next,
-            records
-        );
-
+        await storeShop(next, records);
     } catch (error) {
-        photoError.textContent =
-            error.message;
+        photoError.textContent = error.message;
 
         return;
     }
@@ -2037,12 +1545,9 @@ productForm.addEventListener('submit', async event => {
 
 // Check expired batch
 function isExpiredStockBatch(product) {
-
     const expiryDate = product[8]?.expiryDate ?? '';
 
-    return expiryDate !== '' &&
-        (!validExpiryDate(expiryDate) ||
-        expiryDate < localDate());
+    return expiryDate !== '' && (!validExpiryDate(expiryDate) || expiryDate < localDate());
 }
 
 // Add Stock
@@ -2050,178 +1555,117 @@ let addingStock = false;
 
 // Display selected product
 function updateStockDetails() {
+    const product = products.find((entry) => entry[6] === itemForm.elements.productId.value);
 
-    const product = products.find(entry =>
-        entry[6] === itemForm.elements.productId.value
-    );
+    const quantity = Number(itemForm.elements.quantity.value);
 
-    const quantity = Number(
-        itemForm.elements.quantity.value
-    );
-
-    const currentStock = product
-        ? Number(product[3])
-        : 0;
+    const currentStock = product ? Number(product[3]) : 0;
 
     const updatedStock = currentStock + quantity;
 
-    itemForm.elements.measurement.value =
-        product ? product[8]?.unit ?? '' : '';
+    itemForm.elements.measurement.value = product ? (product[8]?.unit ?? '') : '';
 
-    itemForm.elements.expiryDate.value =
-        product
-            ? product[8]?.expiryDate || 'No expiry date'
-            : '';
+    itemForm.elements.expiryDate.value = product ? product[8]?.expiryDate || 'No expiry date' : '';
 
-    itemForm.elements.sellingPrice.value =
-        product ? pesos(product[2]) : '';
+    itemForm.elements.sellingPrice.value = product ? pesos(product[2]) : '';
 
-    itemForm.elements.currentStock.value =
-        product ? currentStock : '';
+    itemForm.elements.currentStock.value = product ? currentStock : '';
 
     // Validate quantity
     const validQuantity =
-        Number.isSafeInteger(quantity) &&
-        quantity > 0 &&
-        Number.isSafeInteger(updatedStock);
+        Number.isSafeInteger(quantity) && quantity > 0 && Number.isSafeInteger(updatedStock);
 
     itemForm.elements.updatedStock.value =
-        product && validQuantity
-            ? updatedStock
-            : product ? currentStock : '';
+        product && validQuantity ? updatedStock : product ? currentStock : '';
 
-    const expired = product
-        ? isExpiredStockBatch(product)
-        : false;
+    const expired = product ? isExpiredStockBatch(product) : false;
 
-    itemSave.disabled =
-        addingStock ||
-        !product ||
-        expired ||
-        !validQuantity;
+    itemSave.disabled = addingStock || !product || expired || !validQuantity;
 
-    itemError.textContent = expired
-        ? 'Cannot add stock to an expired batch.'
-        : '';
+    itemError.textContent = expired ? 'Cannot add stock to an expired batch.' : '';
 }
 
 // Product selection
-itemForm.elements.productId.addEventListener(
-    'change',
-    updateStockDetails
-);
+itemForm.elements.productId.addEventListener('change', updateStockDetails);
 
 // Quantity change
-itemForm.elements.quantity.addEventListener(
-    'input',
-    updateStockDetails
-);
+itemForm.elements.quantity.addEventListener('input', updateStockDetails);
 
 // Open Add Stock
-document.querySelector('#add-item')
-    .addEventListener('click', () => {
+document.querySelector('#add-item').addEventListener('click', () => {
+    if (!canManageInventory || addingStock) return;
 
-        if (!canManageInventory || addingStock) return;
+    itemForm.reset();
 
-        itemForm.reset();
+    itemForm.elements.productId.replaceChildren(
+        new Option('Choose a product', ''),
 
-        itemForm.elements.productId.replaceChildren(
+        ...products.map((product) => {
+            const expiryDate = product[8]?.expiryDate ?? '';
 
-            new Option('Choose a product', ''),
+            const expired = isExpiredStockBatch(product);
 
-            ...products.map(product => {
+            const label =
+                productLabel(product) +
+                ' · ' +
+                product[1] +
+                (expiryDate ? ' · Expiry: ' + expiryDate : ' · No expiry date') +
+                (expired ? ' (Expired)' : '');
 
-                const expiryDate =
-                    product[8]?.expiryDate ?? '';
+            const option = new Option(label, product[6]);
 
-                const expired =
-                    isExpiredStockBatch(product);
+            option.disabled = expired;
 
-                const label =
-                    productLabel(product) +
-                    ' · ' +
-                    product[1] +
-                    (expiryDate
-                        ? ' · Expiry: ' + expiryDate
-                        : ' · No expiry date') +
-                    (expired ? ' (Expired)' : '');
+            return option;
+        })
+    );
 
-                const option = new Option(
-                    label,
-                    product[6]
-                );
+    updateStockDetails();
 
-                option.disabled = expired;
+    if (!products.length) {
+        itemError.textContent = 'Add a product first.';
+    }
 
-                return option;
-            })
-        );
-
-        updateStockDetails();
-
-        if (!products.length) {
-
-            itemError.textContent =
-                'Add a product first.';
-        }
-
-        itemDialog.showModal();
-    });
+    itemDialog.showModal();
+});
 
 // Save additional stock
-itemForm.addEventListener('submit', async event => {
-
+itemForm.addEventListener('submit', async (event) => {
     event.preventDefault();
 
     if (!canManageInventory || addingStock) return;
 
-    const index = products.findIndex(entry =>
-        entry[6] === itemForm.elements.productId.value
-    );
+    const index = products.findIndex((entry) => entry[6] === itemForm.elements.productId.value);
 
     const before = products[index];
 
-    const quantity = Number(
-        itemForm.elements.quantity.value
-    );
+    const quantity = Number(itemForm.elements.quantity.value);
 
     // Check product
     if (!before) {
-
-        itemError.textContent =
-            'Please select a product.';
+        itemError.textContent = 'Please select a product.';
 
         return;
     }
 
     // Check expiration date
     if (isExpiredStockBatch(before)) {
-
-        itemError.textContent =
-            'Cannot add stock to an expired batch.';
+        itemError.textContent = 'Cannot add stock to an expired batch.';
 
         return;
     }
 
     // Validate quantity
-    if (
-        !Number.isSafeInteger(quantity) ||
-        quantity <= 0
-    ) {
-
-        itemError.textContent =
-            'Enter a valid additional quantity.';
+    if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+        itemError.textContent = 'Enter a valid additional quantity.';
 
         return;
     }
 
-    const newStock =
-        Number(before[3]) + quantity;
+    const newStock = Number(before[3]) + quantity;
 
     if (!Number.isSafeInteger(newStock)) {
-
-        itemError.textContent =
-            'Invalid stock quantity.';
+        itemError.textContent = 'Invalid stock quantity.';
 
         return;
     }
@@ -2246,17 +1690,12 @@ itemForm.addEventListener('submit', async event => {
     itemError.textContent = '';
 
     try {
-
         await storeShop(next, records);
-
     } catch (error) {
-
         itemError.textContent = error.message;
 
         return;
-
     } finally {
-
         addingStock = false;
 
         itemForm.elements.productId.disabled = false;
@@ -2284,73 +1723,46 @@ itemForm.addEventListener('submit', async event => {
 });
 
 // Profile settings
-const profileMenu =
-    document.querySelector('#profile-menu');
+const profileMenu = document.querySelector('#profile-menu');
 
-const profileTrigger =
-    profileMenu.querySelector('summary');
+const profileTrigger = profileMenu.querySelector('summary');
 
-const settingsPage =
-    document.querySelector('#profile-settings');
+const settingsPage = document.querySelector('#profile-settings');
 
-const quickTheme =
-    document.querySelector('#quick-theme');
+const quickTheme = document.querySelector('#quick-theme');
 
-const appearanceChoices =
-    settingsPage.querySelectorAll(
-        'input[name="appearance"]'
-    );
+const appearanceChoices = settingsPage.querySelectorAll('input[name="appearance"]');
 
-const deviceTheme =
-    window.matchMedia(
-        '(prefers-color-scheme: dark)'
-    );
+const deviceTheme = window.matchMedia('(prefers-color-scheme: dark)');
 
-const themeStorageKey =
-    'rems-appearance';
+const themeStorageKey = 'rems-appearance';
 
 let appearance = 'light';
 
 try {
-    const savedTheme =
-        localStorage.getItem(themeStorageKey);
+    const savedTheme = localStorage.getItem(themeStorageKey);
 
-    if (
-        ['light', 'dark', 'system'].includes(savedTheme)
-    ) {
+    if (['light', 'dark', 'system'].includes(savedTheme)) {
         appearance = savedTheme;
     }
-
 } catch {
     // Use default theme
 }
 
 // Apply appearance
 function applyAppearance() {
-    const dark =
-        appearance === 'dark' ||
+    const dark = appearance === 'dark' || (appearance === 'system' && deviceTheme.matches);
 
-        (
-            appearance === 'system' &&
-            deviceTheme.matches
-        );
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
 
-    document.documentElement.dataset.theme =
-        dark ? 'dark' : 'light';
+    quickTheme.setAttribute('aria-checked', String(dark));
 
-    quickTheme.setAttribute(
-        'aria-checked',
-        String(dark)
-    );
+    document.querySelector('#quick-theme-label').textContent = dark
+        ? 'Switch to light mode'
+        : 'Switch to dark mode';
 
-    document.querySelector('#quick-theme-label').textContent =
-        dark
-            ? 'Switch to light mode'
-            : 'Switch to dark mode';
-
-    appearanceChoices.forEach(input => {
-        input.checked =
-            input.value === appearance;
+    appearanceChoices.forEach((input) => {
+        input.checked = input.value === appearance;
     });
 }
 
@@ -2359,11 +1771,7 @@ function chooseAppearance(theme) {
     appearance = theme;
 
     try {
-        localStorage.setItem(
-            themeStorageKey,
-            theme
-        );
-
+        localStorage.setItem(themeStorageKey, theme);
     } catch {
         // Use current theme
     }
@@ -2371,34 +1779,25 @@ function chooseAppearance(theme) {
     applyAppearance();
 }
 
-appearanceChoices.forEach(input => {
+appearanceChoices.forEach((input) => {
     input.addEventListener('change', () => {
         chooseAppearance(input.value);
     });
 });
 
-deviceTheme.addEventListener(
-    'change',
-    applyAppearance
-);
+deviceTheme.addEventListener('change', applyAppearance);
 
 applyAppearance();
 
 // Profile menu
-document.addEventListener('click', event => {
-    if (
-        profileMenu.open &&
-        !profileMenu.contains(event.target)
-    ) {
+document.addEventListener('click', (event) => {
+    if (profileMenu.open && !profileMenu.contains(event.target)) {
         profileMenu.open = false;
     }
 });
 
-profileMenu.addEventListener('keydown', event => {
-    if (
-        event.key === 'Escape' &&
-        profileMenu.open
-    ) {
+profileMenu.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && profileMenu.open) {
         event.preventDefault();
 
         profileMenu.open = false;
@@ -2413,30 +1812,22 @@ document.addEventListener('rems:section', () => {
 
 // Dark mode
 quickTheme.addEventListener('click', () => {
-    chooseAppearance(
-        document.documentElement.dataset.theme === 'dark'
-            ? 'light'
-            : 'dark'
-    );
+    chooseAppearance(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 });
 
 // Display name
-const displayNameInput =
-    document.querySelector('#profile-display-name');
+const displayNameInput = document.querySelector('#profile-display-name');
 
-const profileName =
-    profileMenu.querySelector('.profile-name');
+const profileName = profileMenu.querySelector('.profile-name');
 
-const profileSaveStatus =
-    document.querySelector('#profile-save-status');
+const profileSaveStatus = document.querySelector('#profile-save-status');
 
 const displayNameKey =
     admin.dataset.role === 'staff'
         ? 'rems-display-name:' + admin.dataset.username
         : 'rems-display-name:admin:' + admin.dataset.username;
 
-const defaultDisplayName =
-    profileName.textContent.trim();
+const defaultDisplayName = profileName.textContent.trim();
 
 // Show display name
 function showDisplayName(name) {
@@ -2451,21 +1842,14 @@ function showDisplayName(name) {
 let displayName = defaultDisplayName;
 
 try {
-    displayName =
-        localStorage.getItem(displayNameKey) ||
-        defaultDisplayName;
+    displayName = localStorage.getItem(displayNameKey) || defaultDisplayName;
 
     if (
         admin.dataset.role === 'admin' &&
-
-        [
-            'System Administrator',
-            'Admin Dashboard'
-        ].includes(displayName)
+        ['System Administrator', 'Admin Dashboard'].includes(displayName)
     ) {
         displayName = defaultDisplayName;
     }
-
 } catch {
     // Use default name
 }
@@ -2473,45 +1857,35 @@ try {
 showDisplayName(displayName);
 
 // Save profile
-document.querySelector('#profile-form')
-    .addEventListener('submit', event => {
-        event.preventDefault();
+document.querySelector('#profile-form').addEventListener('submit', (event) => {
+    event.preventDefault();
 
-        const name =
-            displayNameInput.value.trim();
+    const name = displayNameInput.value.trim();
 
-        if (!name) {
-            profileSaveStatus.textContent =
-                'Enter a display name.';
+    if (!name) {
+        profileSaveStatus.textContent = 'Enter a display name.';
 
-            displayNameInput.focus();
+        displayNameInput.focus();
 
-            return;
-        }
+        return;
+    }
 
-        showDisplayName(name);
+    showDisplayName(name);
 
-        try {
-            localStorage.setItem(
-                displayNameKey,
-                name
-            );
+    try {
+        localStorage.setItem(displayNameKey, name);
 
-            profileSaveStatus.textContent =
-                'Display name saved.';
-
-        } catch {
-            profileSaveStatus.textContent =
-                'Display name updated for this visit.';
-        }
-    });
+        profileSaveStatus.textContent = 'Display name saved.';
+    } catch {
+        profileSaveStatus.textContent = 'Display name updated for this visit.';
+    }
+});
 
 // Settings
-document.addEventListener('rems:section', event => {
+document.addEventListener('rems:section', (event) => {
     if (event.detail !== 'Settings') return;
 
-    displayNameInput.value =
-        profileName.textContent;
+    displayNameInput.value = profileName.textContent;
 
     profileSaveStatus.textContent = '';
 
@@ -2519,20 +1893,15 @@ document.addEventListener('rems:section', event => {
 });
 
 // Back
-document.querySelector('#settings-back')
-    .addEventListener('click', () => {
-        showSection(previousAdminPage);
-    });
+document.querySelector('#settings-back').addEventListener('click', () => {
+    showSection(previousAdminPage);
+});
 
 // Logout
-for (const selector of [
-    '#profile-logout',
-    '#settings-logout'
-]) {
-    document.querySelector(selector)
-        .addEventListener('click', () => {
-            profileMenu.open = false;
+for (const selector of ['#profile-logout', '#settings-logout']) {
+    document.querySelector(selector).addEventListener('click', () => {
+        profileMenu.open = false;
 
-            document.querySelector('#logout').click();
-        });
+        document.querySelector('#logout').click();
+    });
 }

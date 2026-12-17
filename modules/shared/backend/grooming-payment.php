@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/test-cancellation.php';
+
 // REMS_GROOMING_PAYMENT_STORAGE_V1
 
 require_once __DIR__ . '/grooming-reservation.php';
@@ -58,7 +60,7 @@ function remsCreateGroomingReservation(
         if ($image === false || strlen($bytes) > 5242880 || $image['mime'] !== $parts[1] || $image[0] * $image[1] > 20000000) {
             authResponse(422, 'Invalid test image or image exceeds limits.');
         }
-        $proof = ['mime'=>$parts[1], 'sha256'=>hash('sha256', $bytes), 'bytes'=>strlen($bytes), 'imageData'=>$encoded];
+        $proof = ['mime' => $parts[1], 'sha256' => hash('sha256', $bytes), 'bytes' => strlen($bytes), 'imageData' => $encoded];
         foreach ($data['groomingReservations'] ?? [] as $previous) {
             if (($previous['transactionReference'] ?? null) === $transaction) authResponse(409, 'Test reference already used.');
         }
@@ -244,7 +246,10 @@ function remsCustomerGroomingReservations(
             'createdAt' => $row['createdAt'],
             'transactionReference' => $row['transactionReference'] ?? null,
             'rejectionReason' => $row['rejectionReason'] ?? null,
-            'cancellationReason' => $row['cancellationReason'] ?? null
+            'cancellationReason' => $row['cancellationReason'] ?? null,
+            'canCancel' => remsTestCancellationAllowed($row, manilaNow(), 'customer'),
+            'testRefundAmount' => $row['testRefundAmount'] ?? null,
+            'testRefundStatus' => $row['testRefundStatus'] ?? null
         ];
     }
 
@@ -324,7 +329,7 @@ function remsGroomingScheduleCounts(
 function remsValidateGroomingCapacity(array $data, array $quote): array
 {
     $counts = remsGroomingScheduleCounts($data, $data['shop']['records'][APPOINTMENTS] ?? []);
-    $day = $counts[$quote['date']] ?? ['total'=>0,'slots'=>[]];
+    $day = $counts[$quote['date']] ?? ['total' => 0, 'slots' => []];
     $index = array_search($quote['time'], CUSTOMER_SLOTS, true);
     $n = count($quote['pets']);
     if ($index === false || $n < 1 || $index + $n > count(CUSTOMER_SLOTS) || $day['total'] + $n > DAILY_BOOKING_LIMIT) {
@@ -355,25 +360,25 @@ function remsResubmitGroomingProof(array &$data, string $username, array $input)
         $method = $input['paymentMethod'] ?? '';
         $transaction = $input['transactionReference'] ?? '';
         $encoded = $input['paymentProof'] ?? '';
-        if (!in_array($method, ['gcash','qrph'], true) || !is_string($transaction) || !preg_match('/\ATEST-[A-Z0-9-]{4,64}\z/', $transaction)) authResponse(422, 'Choose an online method and fictional TEST- reference.');
-        if (!is_string($encoded) || strlen($encoded)>7000000 || !preg_match('~\Adata:(image/(?:jpeg|png));base64,([A-Za-z0-9+/]+=*)\z~', $encoded, $parts)) authResponse(422, 'Choose a JPG or PNG test image up to 5 MB.');
+        if (!in_array($method, ['gcash', 'qrph'], true) || !is_string($transaction) || !preg_match('/\ATEST-[A-Z0-9-]{4,64}\z/', $transaction)) authResponse(422, 'Choose an online method and fictional TEST- reference.');
+        if (!is_string($encoded) || strlen($encoded) > 7000000 || !preg_match('~\Adata:(image/(?:jpeg|png));base64,([A-Za-z0-9+/]+=*)\z~', $encoded, $parts)) authResponse(422, 'Choose a JPG or PNG test image up to 5 MB.');
         $bytes = base64_decode($parts[2], true);
         $image = $bytes === false ? false : @getimagesizefromstring($bytes);
-        if ($image === false || strlen($bytes)>5242880 || $image['mime']!==$parts[1] || $image[0]*$image[1]>20000000) authResponse(422, 'Invalid test image.');
+        if ($image === false || strlen($bytes) > 5242880 || $image['mime'] !== $parts[1] || $image[0] * $image[1] > 20000000) authResponse(422, 'Invalid test image.');
         foreach ($data['groomingReservations'] as $previous) {
-            if (($previous['transactionReference'] ?? null)===$transaction || in_array($transaction, $previous['usedTestReferences'] ?? [], true)) authResponse(409, 'Use a new fictional reference.');
+            if (($previous['transactionReference'] ?? null) === $transaction || in_array($transaction, $previous['usedTestReferences'] ?? [], true)) authResponse(409, 'Use a new fictional reference.');
         }
-        if (!empty($row['transactionReference'])) $row['usedTestReferences'][]=$row['transactionReference'];
-        $row['history'][]=['action'=>'Test proof resubmitted','actor'=>$key,'date'=>$now->format(DATE_ATOM),'previousRejection'=>$row['rejectionReason'] ?? null];
-        $row['paymentMethod']=$method;
-        $row['transactionReference']=$transaction;
-        $row['paymentProof']=['mime'=>$parts[1],'sha256'=>hash('sha256',$bytes),'bytes'=>strlen($bytes), 'imageData'=>$encoded];
-        $row['status']='Pending Payment Verification';
-        $row['paymentStatus']='Test Proof Submitted';
-        $row['rejectionReason']=null;
-        $row['verifiedBy']=null;
-        $row['verifiedAt']=null;
-        $data['groomingReservations'][$index]=$row;
+        if (!empty($row['transactionReference'])) $row['usedTestReferences'][] = $row['transactionReference'];
+        $row['history'][] = ['action' => 'Test proof resubmitted', 'actor' => $key, 'date' => $now->format(DATE_ATOM), 'previousRejection' => $row['rejectionReason'] ?? null];
+        $row['paymentMethod'] = $method;
+        $row['transactionReference'] = $transaction;
+        $row['paymentProof'] = ['mime' => $parts[1], 'sha256' => hash('sha256',$bytes), 'bytes' => strlen($bytes), 'imageData' => $encoded];
+        $row['status'] = 'Pending Payment Verification';
+        $row['paymentStatus'] = 'Test Proof Submitted';
+        $row['rejectionReason'] = null;
+        $row['verifiedBy'] = null;
+        $row['verifiedAt'] = null;
+        $data['groomingReservations'][$index] = $row;
         $data['revision']++;
         return $row;
     }

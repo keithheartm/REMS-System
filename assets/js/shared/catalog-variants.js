@@ -9,8 +9,7 @@ function catalogToday() {
         day: '2-digit'
     }).formatToParts(new Date());
 
-    const get = type =>
-        parts.find(part => part.type === type).value;
+    const get = (type) => parts.find((part) => part.type === type).value;
 
     return `${get('year')}-${get('month')}-${get('day')}`;
 }
@@ -41,7 +40,6 @@ function catalogExpiryLabel(expiry) {
 // Sort by nearest expiration date
 function sortCatalogBatches(options) {
     return [...options].sort((a, b) => {
-
         const expiryA = a.expiryDate || '9999-12-31';
         const expiryB = b.expiryDate || '9999-12-31';
 
@@ -71,11 +69,9 @@ function catalogBatchLabel(variant) {
 
 // Group products
 function groupCatalogVariants(variants, matches, selections) {
-
     const groups = new Map();
 
     for (const variant of variants) {
-
         const key = JSON.stringify([
             variant.name.trim().toLowerCase(),
             variant.category.trim().toLowerCase()
@@ -91,7 +87,6 @@ function groupCatalogVariants(variants, matches, selections) {
     const visible = [];
 
     for (const [key, options] of groups) {
-
         const sortedOptions = sortCatalogBatches(options);
 
         const matching = sortedOptions.filter(matches);
@@ -99,16 +94,13 @@ function groupCatalogVariants(variants, matches, selections) {
         if (!matching.length) continue;
 
         // Available and not expired
-        const available = matching.filter(variant =>
-            variant.stock > 0 &&
-            !catalogIsExpired(variant)
+        const available = matching.filter(
+            (variant) => variant.stock > 0 && !catalogIsExpired(variant)
         );
 
         // Select available batch with nearest expiry
         const selected =
-            available.find(variant =>
-                variant.id === selections.get(key)
-            ) ??
+            available.find((variant) => variant.id === selections.get(key)) ??
             available[0] ??
             matching[0];
 
@@ -123,15 +115,10 @@ function groupCatalogVariants(variants, matches, selections) {
 }
 
 // Create product card
-function catalogVariantCard(group, {
-    selections,
-    formatPrice,
-    picture,
-    stockText,
-    canAdd,
-    addVariant
-}) {
-
+function catalogVariantCard(
+    group,
+    { selections, formatPrice, picture, stockText, canAdd, addVariant }
+) {
     const card = document.createElement('article');
 
     card.className = 'catalog-item';
@@ -175,45 +162,30 @@ function catalogVariantCard(group, {
 
     // Update selected product details
     function updateDetails() {
-
         const expired = catalogIsExpired(variant);
 
         price.textContent = formatPrice(variant.price);
 
         // Expiration date
-        const expiry = catalogExpiryLabel(
-            variant.expiryDate
-        );
+        const expiry = catalogExpiryLabel(variant.expiryDate);
 
         expiryText.hidden = !expiry;
 
-        expiryText.textContent = expired
-            ? 'Expired: ' + expiry
-            : 'Expiry: ' + expiry;
+        expiryText.textContent = expired ? 'Expired: ' + expiry : 'Expiry: ' + expiry;
 
-        expiryText.style.color = expired
-            ? '#dc2626'
-            : '#827166';
+        expiryText.style.color = expired ? '#dc2626' : '#827166';
 
         // Stock status
         if (expired) {
-
             stock.textContent = 'Expired Product';
 
             stock.className = 'stock-warning';
 
             stock.style.color = '#dc2626';
-
         } else {
+            stock.textContent = stockText(variant.stock);
 
-            stock.textContent = stockText(
-                variant.stock
-            );
-
-            stock.className =
-                !variant.stock || variant.lowStock
-                    ? 'stock-warning'
-                    : 'stock-ready';
+            stock.className = !variant.stock || variant.lowStock ? 'stock-warning' : 'stock-ready';
 
             stock.style.color = '';
         }
@@ -221,54 +193,38 @@ function catalogVariantCard(group, {
         // Product ID
         add.dataset.productId = variant.id;
 
-        add.setAttribute(
-            'aria-label',
-            'Add ' + variant.label + ' to cart'
-        );
+        add.setAttribute('aria-label', 'Add ' + variant.label + ' to cart');
 
         // Prevent expired stock from being added
-        add.disabled =
-            expired ||
-            variant.stock <= 0 ||
-            !canAdd(variant);
+        add.disabled = expired || variant.stock <= 0 || !canAdd(variant);
     }
 
     // Unit and batch selection
     if (group.options.length > 1) {
-
         const picker = document.createElement('label');
 
         picker.className = 'retail-select-picker';
 
         const label = document.createElement('span');
 
-        const hasBatches = group.options.some(
-            (option, index, options) =>
-                options.some((other, otherIndex) =>
+        const hasBatches = group.options.some((option, index, options) =>
+            options.some(
+                (other, otherIndex) =>
                     index !== otherIndex &&
                     option.unit === other.unit &&
                     option.expiryDate !== other.expiryDate
-                )
+            )
         );
 
-        label.textContent = hasBatches
-            ? 'Unit / Batch'
-            : 'Unit';
+        label.textContent = hasBatches ? 'Unit / Batch' : 'Unit';
 
         const unit = document.createElement('select');
 
-        unit.setAttribute(
-            'aria-label',
-            'Unit and batch for ' + variant.name
-        );
+        unit.setAttribute('aria-label', 'Unit and batch for ' + variant.name);
 
         // Display units and expiration dates
-        const choices = group.options.map(option => {
-
-            const choice = new Option(
-                catalogBatchLabel(option),
-                option.id
-            );
+        const choices = group.options.map((option) => {
+            const choice = new Option(catalogBatchLabel(option), option.id);
 
             return choice;
         });
@@ -278,19 +234,13 @@ function catalogVariantCard(group, {
         unit.value = variant.id;
 
         unit.addEventListener('change', () => {
-
-            const selected = group.options.find(
-                option => option.id === unit.value
-            );
+            const selected = group.options.find((option) => option.id === unit.value);
 
             if (!selected) return;
 
             variant = selected;
 
-            selections.set(
-                group.key,
-                variant.id
-            );
+            selections.set(group.key, variant.id);
 
             const nextImage = picture(variant);
 
@@ -304,9 +254,7 @@ function catalogVariantCard(group, {
         picker.append(label, unit);
 
         info.append(picker);
-
     } else if (variant.unit) {
-
         const unit = document.createElement('span');
 
         unit.className = 'catalog-unit-label';
@@ -318,24 +266,14 @@ function catalogVariantCard(group, {
 
     // Add to cart
     add.addEventListener('click', () => {
-
-        if (
-            catalogIsExpired(variant) ||
-            variant.stock <= 0 ||
-            !canAdd(variant)
-        ) {
+        if (catalogIsExpired(variant) || variant.stock <= 0 || !canAdd(variant)) {
             return;
         }
 
         addVariant(variant.id);
     });
 
-    info.append(
-        expiryText,
-        price,
-        stock,
-        add
-    );
+    info.append(expiryText, price, stock, add);
 
     updateDetails();
 

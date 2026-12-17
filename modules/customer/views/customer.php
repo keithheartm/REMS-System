@@ -264,7 +264,7 @@ $profileMemberSince = $profileTimestamp
         ['phone', 'phone', 'Mobile number', 20],
         ['address', 'address', 'Complete address', 250]
     ];
-    ?>
+?>
 
     <div class="portal-profile-grid"
         id="portal-profile-read">

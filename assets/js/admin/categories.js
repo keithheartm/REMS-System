@@ -2,14 +2,7 @@
 (() => {
     const categoryKey = 'Product Categories';
 
-    const defaultCategories = [
-        'Grooming',
-        'Pet Food',
-        'Accessories',
-        'Toys',
-        'Hygiene',
-        'Others'
-    ];
+    const defaultCategories = ['Grooming', 'Pet Food', 'Accessories', 'Toys', 'Hygiene', 'Others'];
 
     const addButton = document.querySelector('#add-category');
     const dialog = document.querySelector('#category-dialog');
@@ -21,11 +14,7 @@
     function getCategories() {
         const saved = records[categoryKey] ?? [];
 
-        const all = [
-            ...defaultCategories,
-            ...saved,
-            ...products.map(product => product[1])
-        ];
+        const all = [...defaultCategories, ...saved, ...products.map((product) => product[1])];
 
         const unique = new Map();
 
@@ -42,39 +31,32 @@
             }
         }
 
-        return [...unique.values()].sort(
-            (a, b) => a.localeCompare(b)
-        );
+        return [...unique.values()].sort((a, b) => a.localeCompare(b));
     }
 
     // Update category dropdowns
     function updateCategoryOptions() {
         const categories = getCategories();
 
-        const inventoryCategory =
-            document.querySelector('#category');
+        const inventoryCategory = document.querySelector('#category');
 
-        const productCategory =
-            document.querySelector('#product-form select[name="category"]');
+        const productCategory = document.querySelector('#product-form select[name="category"]');
 
         if (inventoryCategory) {
             const selected = inventoryCategory.value;
 
             inventoryCategory.replaceChildren(
                 new Option('All Categories', ''),
-                ...categories.map(name => new Option(name, name))
+                ...categories.map((name) => new Option(name, name))
             );
 
-            inventoryCategory.value =
-                categories.includes(selected) ? selected : '';
+            inventoryCategory.value = categories.includes(selected) ? selected : '';
         }
 
         if (productCategory) {
             const selected = productCategory.value;
 
-            productCategory.replaceChildren(
-                ...categories.map(name => new Option(name, name))
-            );
+            productCategory.replaceChildren(...categories.map((name) => new Option(name, name)));
 
             if (categories.includes(selected)) {
                 productCategory.value = selected;
@@ -87,13 +69,9 @@
         updateCategoryOptions();
 
         if (addButton) {
-            const paused = JSON.parse(
-                admin.dataset.pausedModules || '[]'
-            );
+            const paused = JSON.parse(admin.dataset.pausedModules || '[]');
 
-            addButton.disabled =
-                shopRevision === null ||
-                paused.includes('inventory');
+            addButton.disabled = shopRevision === null || paused.includes('inventory');
         }
     });
 
@@ -119,14 +97,14 @@
     });
 
     // Prevent closing habang nagsa-save
-    dialog.addEventListener('cancel', event => {
+    dialog.addEventListener('cancel', (event) => {
         if (saveButton.disabled) {
             event.preventDefault();
         }
     });
 
     // Save Category
-    form.addEventListener('submit', async event => {
+    form.addEventListener('submit', async (event) => {
         event.preventDefault();
 
         if (saveButton.disabled) return;
@@ -137,28 +115,23 @@
 
         // Validate category name
         if (!/^[A-Za-z0-9][A-Za-z0-9 &()/'.,_-]{0,59}$/.test(name)) {
-            errorMessage.textContent =
-                'Enter a valid category name with up to 60 characters.';
+            errorMessage.textContent = 'Enter a valid category name with up to 60 characters.';
             return;
         }
 
         // Check duplicate
-        const exists = getCategories().some(category =>
-            category.toLowerCase() === name.toLowerCase()
+        const exists = getCategories().some(
+            (category) => category.toLowerCase() === name.toLowerCase()
         );
 
         if (exists) {
-            errorMessage.textContent =
-                'That category already exists.';
+            errorMessage.textContent = 'That category already exists.';
             return;
         }
 
         const nextRecords = {
             ...records,
-            [categoryKey]: [
-                ...(records[categoryKey] ?? []),
-                name
-            ]
+            [categoryKey]: [...(records[categoryKey] ?? []), name]
         };
 
         saveButton.disabled = true;
@@ -176,12 +149,9 @@
 
             renderProducts();
 
-            inventoryMessage.textContent =
-                'Category "' + name + '" added successfully.';
-
+            inventoryMessage.textContent = 'Category "' + name + '" added successfully.';
         } catch (error) {
             errorMessage.textContent = error.message;
-
         } finally {
             saveButton.disabled = false;
             closeButton.disabled = false;

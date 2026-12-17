@@ -288,7 +288,7 @@ function customerBookingNotices(array $bookings, DateTimeImmutable $now, array $
                         : (($row[1] ?? '') === 'Pet Hotel Check-in'
                             ? 'Your pet hotel reservation has been confirmed!'
                             : 'Your grooming appointment has been confirmed!'))
-                    : 'Good Day! Your request for a booking appointment was ' . $decision . '.', 
+                    : 'Good Day! Your request for a booking appointment was ' . $decision . '.',
                 $row[8]['decidedAt'] ?? null
             );
     }

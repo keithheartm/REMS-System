@@ -71,19 +71,19 @@ $formatChangeTime = static fn(string $date): string =>
             error_log('REMS maintenance history: ' . $error->getMessage());
             $history = null;
         }
-        ?>
+            ?>
         <?php if ($history === null): ?>
         <p role="alert">Maintenance history is temporarily unavailable.</p>
         <?php elseif ($history === []): ?>
         <p>No maintenance changes have been logged yet.</p>
         <?php else: ?>
         <?php
-        $pageSize = 20;
-        $pageCount = (int) ceil(count($history) / $pageSize);
-        $requestedPage = $_GET['page'] ?? '1';
-        $page = is_string($requestedPage) ? max(1, min($pageCount, (int) $requestedPage)) : 1;
-        $entries = array_slice(array_reverse($history), ($page - 1) * $pageSize, $pageSize);
-        ?>
+            $pageSize = 20;
+            $pageCount = (int) ceil(count($history) / $pageSize);
+            $requestedPage = $_GET['page'] ?? '1';
+            $page = is_string($requestedPage) ? max(1, min($pageCount, (int) $requestedPage)) : 1;
+            $entries = array_slice(array_reverse($history), ($page - 1) * $pageSize, $pageSize);
+            ?>
         <!-- The history table displays stored reasons and timestamps in Manila time. -->
         <div class="maintenance-history-table">
             <table aria-label="Maintenance changes">

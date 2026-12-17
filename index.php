@@ -143,7 +143,8 @@ function logo(): string
 }
 
 // Sales filter
-function salesPicker(string $id): void {
+function salesPicker(string $id): void
+{
     ?>
     <div class="sales-picker-field">
         <span id="<?= $id ?>-label">
@@ -548,6 +549,17 @@ function salesPicker(string $id): void {
                 required>
         </label>
 
+        <div id="signup-otp-fields" hidden>
+            <label>
+                Email verification code
+                <input name="signup_otp" type="text" inputmode="numeric"
+                    autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"
+                    placeholder="Enter the 6-digit code" disabled>
+            </label>
+            <button type="button" class="filter" id="signup-send-otp" disabled>Send code</button>
+            <p id="signup-otp-status" role="status" aria-live="polite"></p>
+        </div>
+
         <label>
             Password
             <input name="password"
@@ -697,7 +709,7 @@ function salesPicker(string $id): void {
 
                 [$symbol, $name] = explode(' ', $item, 2);
 
-                                if ($isAdmin) {
+                if ($isAdmin) {
                     if (in_array($name, [
                         'Point of Sale',
                         'Customers',
@@ -733,7 +745,7 @@ function salesPicker(string $id): void {
                     if (!in_array($name, $allowedPages, true)) continue;
                 }
 
-            ?>
+                ?>
 
             <button data-section="<?= htmlspecialchars($name) ?>">
 
@@ -815,9 +827,9 @@ function salesPicker(string $id): void {
 
             <p class="subtitle">
                 <?= $isAdmin
-                    ? 'Monitor sales, inventory, and customer activity.'
-                    : 'Track stock, serve customers, and manage upcoming appointments.'
-                ?>
+                        ? 'Monitor sales, inventory, and customer activity.'
+                        : 'Track stock, serve customers, and manage upcoming appointments.'
+?>
             </p>
 
             <?php if ($isAdmin): ?>
@@ -917,10 +929,10 @@ function salesPicker(string $id): void {
             <div class="stats three dashboard-business">
 
                 <?php foreach ([
-                    ['♧', 'Total Products', '248'],
-                    ['⚠', 'Low Stock Items', '14'],
-                    ['♙', 'Registered Customers', '86']
-                ] as $i => [$symbol, $label, $value]): ?>
+    ['♧', 'Total Products', '248'],
+    ['⚠', 'Low Stock Items', '14'],
+    ['♙', 'Registered Customers', '86']
+] as $i => [$symbol, $label, $value]): ?>
 
                 <div class="stat">
 
@@ -944,14 +956,14 @@ function salesPicker(string $id): void {
                 <?php if ($isAdmin): ?>
 
                 <?php
-                $expiryColumns = [
-                    'Product',
-                    'Category',
-                    'Expiry Date',
-                    'Days Left',
-                    'Status'
-                ];
-                ?>
+$expiryColumns = [
+    'Product',
+    'Category',
+    'Expiry Date',
+    'Days Left',
+    'Status'
+];
+                    ?>
 
                 <article class="panel recent expiry-panel">
 
@@ -1057,10 +1069,10 @@ function salesPicker(string $id): void {
                     </h2>
 
                     <?php foreach ([
-                        ['🧴', 'Dog Shampoo', 3],
-                        ['🥫', 'Power Cat Tuna', 4],
-                        ['🟢', 'Pet Collar', 5]
-                    ] as [$icon, $name, $stock]): ?>
+                            ['🧴', 'Dog Shampoo', 3],
+                            ['🥫', 'Power Cat Tuna', 4],
+                            ['🟢', 'Pet Collar', 5]
+                        ] as [$icon, $name, $stock]): ?>
 
                     <div class="low-row">
 
@@ -1173,9 +1185,9 @@ function salesPicker(string $id): void {
 
                     <p class="subtitle">
                         <?= $isAdmin
-                            ? 'Manage products and stock levels.'
-                            : 'Review products and stock levels.'
-                        ?>
+                                ? 'Manage products and stock levels.'
+                                : 'Review products and stock levels.'
+?>
                     </p>
 
                 </div>
@@ -1329,7 +1341,7 @@ function salesPicker(string $id): void {
 
         <?php if ($isAdmin)
             require __DIR__ . '/modules/admin/views/admin-history.php';
-        ?>
+?>
 
         <!-- Reservation -->
 
@@ -1900,7 +1912,7 @@ function salesPicker(string $id): void {
         </label>
 
         <small id="product-price-hint">
-            Enter a price for one size. Choosing another weight or volume will adjust the price.
+            Enter the price for one actual selling unit. Repack bulk products before adding stock.
         </small>
 
         <label>
@@ -1929,53 +1941,21 @@ function salesPicker(string $id): void {
         </label>
 
         <label>
-
-            Unit
-
+            Selling Unit
             <select name="measurementUnit" required>
-
-                <option value="">Choose a unit</option>
-
-                <optgroup label="Weight">
-
-                    <option value="kg">Kilogram (kg)</option>
-
-                    <option value="g">Gram (g)</option>
-
-                </optgroup>
-
-                <optgroup label="Volume">
-
-                    <option value="L">Liter (L)</option>
-
-                    <option value="mL">Milliliter (mL)</option>
-
-                </optgroup>
-
-                <optgroup label="Count">
-
-                    <option value="Piece">Piece</option>
-                    <option value="Pair">Pair</option>
-                    <option value="Pack">Pack</option>
-                    <option value="Box">Box</option>
-                    <option value="Set">Set</option>
-
-                </optgroup>
-
+                <option value="">Choose a selling unit</option>
             </select>
+        </label>
 
+        <label id="product-custom-unit" hidden>
+            New selling unit
+            <input id="product-custom-unit-input" type="text" maxlength="24"
+                placeholder="e.g. Bottle, Sack, 250 g" disabled>
         </label>
 
         <label>
-
-            Measurement Value
-
-            <input type="number"
-                name="measurementValue"
-                min="0"
-                step="any"
-                placeholder="Enter measurement">
-
+            Measurement Category
+            <input id="product-unit-category" readonly>
         </label>
 
         <label hidden>
@@ -2109,7 +2089,7 @@ function salesPicker(string $id): void {
 
         <label>
 
-            Measurement
+            Selling Unit
 
             <input name="measurement" readonly>
 
@@ -2141,7 +2121,7 @@ function salesPicker(string $id): void {
 
         <label>
 
-            Additional Quantity
+            Additional Quantity (selling units)
 
             <input name="quantity"
                 type="number"
